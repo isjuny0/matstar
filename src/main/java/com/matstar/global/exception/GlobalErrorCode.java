@@ -1,7 +1,11 @@
 package com.matstar.global.exception;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
+@Getter
+@RequiredArgsConstructor
 public enum GlobalErrorCode implements ErrorCode {
     BAD_REQUEST(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "잘못된 요청입니다."),
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "인증이 필요합니다."),
@@ -13,26 +17,4 @@ public enum GlobalErrorCode implements ErrorCode {
     private final HttpStatus httpStatus;
     private final String errorCode;
     private final String message;
-
-    GlobalErrorCode(HttpStatus httpStatus, String errorCode, String message) {
-        this.httpStatus = httpStatus;
-        this.errorCode = errorCode;
-        this.message = message;
-    }
-
-    @Override
-    public HttpStatus getHttpStatus() {
-        return httpStatus;
-    }
-
-    @Override
-    public String getMessage() {
-        return message;
-    }
-
-    @Override
-    public String getErrorCode() {
-        return errorCode;
-    }
 }
-

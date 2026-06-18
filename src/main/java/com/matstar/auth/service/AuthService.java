@@ -11,6 +11,8 @@ import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
+import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,26 +22,21 @@ import java.util.Map;
 import java.util.Optional;
 
 @Service
+@RequiredArgsConstructor
 public class AuthService {
 
-    private final Map<AuthProvider, SocialTokenVerifier> tokenVerifiers;
+    private final List<SocialTokenVerifier> socialTokenVerifiers;
     private final ProfileRepository profileRepository;
     private final AuthIdentityRepository authIdentityRepository;
     private final JwtTokenService jwtTokenService;
+    private Map<AuthProvider, SocialTokenVerifier> tokenVerifiers;
 
-    public AuthService(
-            List<SocialTokenVerifier> tokenVerifiers,
-            ProfileRepository profileRepository,
-            AuthIdentityRepository authIdentityRepository,
-            JwtTokenService jwtTokenService
-    ) {
+    @PostConstruct
+    void initializeTokenVerifiers() {
         this.tokenVerifiers = new EnumMap<>(AuthProvider.class);
-        for (SocialTokenVerifier tokenVerifier : tokenVerifiers) {
+        for (SocialTokenVerifier tokenVerifier : socialTokenVerifiers) {
             this.tokenVerifiers.put(tokenVerifier.provider(), tokenVerifier);
         }
-        this.profileRepository = profileRepository;
-        this.authIdentityRepository = authIdentityRepository;
-        this.jwtTokenService = jwtTokenService;
     }
 
     @Transactional

@@ -1,5 +1,8 @@
 package com.matstar.global.exception;
 
+import lombok.Getter;
+
+@Getter
 public class ApiException extends RuntimeException {
 
     private final ErrorCode errorCode;
@@ -8,9 +11,4 @@ public class ApiException extends RuntimeException {
         super(errorCode.getMessage());
         this.errorCode = errorCode;
     }
-
-    public ErrorCode getErrorCode() {
-        return errorCode;
-    }
 }
-

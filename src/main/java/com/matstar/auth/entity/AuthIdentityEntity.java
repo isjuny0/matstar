@@ -11,11 +11,16 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 
 @Entity
 @Table(name = "auth_identities")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AuthIdentityEntity {
 
     @Id
@@ -41,9 +46,6 @@ public class AuthIdentityEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected AuthIdentityEntity() {
-    }
-
     public AuthIdentityEntity(ProfileEntity profile, String provider, String providerSubject, String providerEmail) {
         this.profile = profile;
         this.provider = provider;
@@ -61,33 +63,5 @@ public class AuthIdentityEntity {
     @PreUpdate
     void preUpdate() {
         updatedAt = Instant.now();
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public ProfileEntity getProfile() {
-        return profile;
-    }
-
-    public String getProvider() {
-        return provider;
-    }
-
-    public String getProviderSubject() {
-        return providerSubject;
-    }
-
-    public String getProviderEmail() {
-        return providerEmail;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
     }
 }

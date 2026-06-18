@@ -8,6 +8,7 @@ import com.matstar.auth.domain.SocialPrincipal;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Mac;
@@ -20,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Service
+@RequiredArgsConstructor
 public class JwtTokenService {
 
     private static final String HMAC_ALGORITHM = "HmacSHA256";
@@ -27,11 +29,6 @@ public class JwtTokenService {
 
     private final AuthProperties authProperties;
     private final ObjectMapper objectMapper;
-
-    public JwtTokenService(AuthProperties authProperties, ObjectMapper objectMapper) {
-        this.authProperties = authProperties;
-        this.objectMapper = objectMapper;
-    }
 
     public String createAccessToken(ProfileEntity profile, AuthProvider provider, SocialPrincipal principal) {
         Instant issuedAt = Instant.now();

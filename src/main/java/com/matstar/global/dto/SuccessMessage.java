@@ -1,5 +1,10 @@
 package com.matstar.global.dto;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor
 public enum SuccessMessage {
     OPERATION_SUCCESS("요청이 성공적으로 처리되었습니다."),
     CREATE_SUCCESS("등록이 완료되었습니다."),
@@ -7,13 +12,4 @@ public enum SuccessMessage {
     DELETE_SUCCESS("삭제가 완료되었습니다.");
 
     private final String message;
-
-    SuccessMessage(String message) {
-        this.message = message;
-    }
-
-    public String getMessage() {
-        return message;
-    }
 }
-
