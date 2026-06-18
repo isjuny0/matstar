@@ -4,7 +4,6 @@ CREATE TABLE profiles (
     id BIGSERIAL PRIMARY KEY,
     nickname VARCHAR(30) NOT NULL UNIQUE,
     avatar_url VARCHAR(500),
-    default_visibility VARCHAR(30) NOT NULL DEFAULT 'FOLLOWERS',
     status VARCHAR(30) NOT NULL DEFAULT 'ACTIVE',
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -32,7 +31,6 @@ CREATE TABLE ratings (
     restaurant_id BIGINT NOT NULL REFERENCES restaurants(id),
     score NUMERIC(2, 1) NOT NULL,
     review VARCHAR(100),
-    visibility VARCHAR(30) NOT NULL DEFAULT 'FOLLOWERS',
     visited_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -106,4 +104,3 @@ CREATE TABLE analytics_events (
 );
 
 CREATE INDEX idx_analytics_events_name_created_at ON analytics_events (name, created_at);
-
