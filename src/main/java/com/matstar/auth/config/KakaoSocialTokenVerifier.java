@@ -50,10 +50,11 @@ public class KakaoSocialTokenVerifier implements SocialTokenVerifier {
             String subject = String.valueOf(idValue);
             Map<String, Object> kakaoAccount = castMap(response.get("kakao_account"));
             Map<String, Object> profile = kakaoAccount == null ? null : castMap(kakaoAccount.get("profile"));
+            String nickname = profile == null ? null : stringValue(profile.get("nickname"));
             String avatarUrl = profile == null ? null : stringValue(profile.get("profile_image_url"));
             String email = stringValue(kakaoAccount == null ? null : kakaoAccount.get("email"));
 
-            return new SocialPrincipal(subject, email, avatarUrl);
+            return new SocialPrincipal(subject, email, nickname, avatarUrl);
         } catch (ApiException ex) {
             throw ex;
         } catch (Exception ex) {

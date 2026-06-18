@@ -40,7 +40,7 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthLoginResponse login(AuthProvider provider, String externalToken) {
+    public AuthLoginResponse login(AuthProvider provider, String externalToken, String requestedNickname) {
         SocialTokenVerifier verifier = tokenVerifiers.get(provider);
         if (verifier == null) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
@@ -50,7 +50,7 @@ public class AuthService {
         Optional<AuthIdentityEntity> existingIdentity = authIdentityRepository
                 .findByProviderAndProviderSubject(provider.name(), principal.subject());
         boolean createdProfile = existingIdentity.isEmpty();
-        AuthIdentityEntity identity = existingIdentity.orElseGet(() -> createIdentity(provider, principal));
+        AuthIdentityEntity identity = existingIdentity.orElseGet(() -> createIdentity(provider, principal, requestedNickname));
 
         ProfileEntity profile = identity.getProfile();
         String accessToken = jwtTokenService.createAccessToken(profile, provider, principal);
@@ -63,9 +63,10 @@ public class AuthService {
         );
     }
 
-    private AuthIdentityEntity createIdentity(AuthProvider provider, SocialPrincipal principal) {
+    private AuthIdentityEntity createIdentity(AuthProvider provider, SocialPrincipal principal, String requestedNickname) {
+        String nickname = resolveNickname(principal, requestedNickname);
         ProfileEntity profile = new ProfileEntity(
-                NicknameGenerator.generate(provider, principal.subject()),
+                nickname,
                 principal.avatarUrl(),
                 "ACTIVE"
         );
@@ -77,5 +78,18 @@ public class AuthService {
                 principal.email()
         );
         return authIdentityRepository.save(identity);
+    }
+
+    private String resolveNickname(SocialPrincipal principal, String requestedNickname) {
+        String providerNickname = principal.nickname();
+        if (providerNickname != null && !providerNickname.isBlank()) {
+            return providerNickname.trim();
+        }
+
+        if (requestedNickname != null && !requestedNickname.isBlank()) {
+            return requestedNickname.trim();
+        }
+
+        throw new ApiException(GlobalErrorCode.BAD_REQUEST);
     }
 }

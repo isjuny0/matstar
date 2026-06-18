@@ -20,6 +20,7 @@ public class LocalAppleTokenVerifier implements SocialTokenVerifier {
         return new SocialPrincipal(
                 LocalSocialTokenVerifierHelper.resolveSubject(AuthProvider.APPLE, externalToken),
                 null,
+                null,
                 null
         );
     }

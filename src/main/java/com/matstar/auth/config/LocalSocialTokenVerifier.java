@@ -17,6 +17,11 @@ public class LocalSocialTokenVerifier implements SocialTokenVerifier {
 
     @Override
     public SocialPrincipal verify(String externalToken) {
-        return new SocialPrincipal(LocalSocialTokenVerifierHelper.resolveSubject(AuthProvider.KAKAO, externalToken), null, null);
+        return new SocialPrincipal(
+                LocalSocialTokenVerifierHelper.resolveSubject(AuthProvider.KAKAO, externalToken),
+                null,
+                LocalSocialTokenVerifierHelper.resolveNickname(AuthProvider.KAKAO, externalToken),
+                null
+        );
     }
 }

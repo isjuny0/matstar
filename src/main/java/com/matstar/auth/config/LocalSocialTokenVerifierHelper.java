@@ -22,6 +22,15 @@ class LocalSocialTokenVerifierHelper {
         return provider.name().toLowerCase() + "-" + digest.substring(0, 24);
     }
 
+    String resolveNickname(AuthProvider provider, String externalToken) {
+        if (externalToken == null || externalToken.isBlank()) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+
+        String digest = hash(provider.name() + ":nickname:" + externalToken);
+        return provider.name().toLowerCase() + "_" + digest.substring(0, 12);
+    }
+
     private String hash(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

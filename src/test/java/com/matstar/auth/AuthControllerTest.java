@@ -44,7 +44,7 @@ class AuthControllerTest {
 
     @Test
     void loginCreatesProfileAndJwt() throws Exception {
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "kakao-token-123");
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "kakao-token-123", null);
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -61,7 +61,7 @@ class AuthControllerTest {
 
     @Test
     void loginWithSameTokenReusesIdentity() throws Exception {
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.APPLE, "apple-token-123");
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.APPLE, "apple-token-123", "애플유저");
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -75,6 +75,7 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.createdProfile").value(false));
 
+        assertThat(profileRepository.findAll().get(0).getNickname()).isEqualTo("애플유저");
         assertThat(profileRepository.count()).isEqualTo(1);
         assertThat(authIdentityRepository.count()).isEqualTo(1);
     }
