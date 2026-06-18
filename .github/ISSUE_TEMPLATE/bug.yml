@@ -1,5 +1,6 @@
 name: Bug report
 description: 버그를 제보합니다.
+title: "[bug]: "
 labels: ["bug"]
 body:
   - type: textarea

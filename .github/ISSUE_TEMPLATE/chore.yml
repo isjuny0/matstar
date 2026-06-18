@@ -1,5 +1,6 @@
 name: Chore
 description: 구성, 설정, 인프라 작업을 정리합니다.
+title: "[chore]: "
 labels: ["chore"]
 body:
   - type: textarea
