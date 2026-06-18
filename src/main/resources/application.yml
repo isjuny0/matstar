@@ -8,6 +8,13 @@ spring:
       hibernate:
         format_sql: true
 
+matstar:
+  auth:
+    jwt-secret: ${AUTH_JWT_SECRET:dev-only-matstar-jwt-secret-change-me}
+    issuer: ${AUTH_JWT_ISSUER:matstar}
+    token-ttl: ${AUTH_JWT_TTL:30d}
+    apple-client-id: ${APPLE_CLIENT_ID:}
+
 server:
   port: ${SERVER_PORT:8080}
 
@@ -16,4 +23,3 @@ management:
     web:
       exposure:
         include: health,info
-
