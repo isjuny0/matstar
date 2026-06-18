@@ -1,0 +1,24 @@
+name: matstar
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    platform: linux/amd64
+    container_name: matstar-postgres
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-matstar}
+      POSTGRES_USER: ${POSTGRES_USER:-matstar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-matstar}
+      TZ: Asia/Seoul
+    volumes:
+      - matstar-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-matstar} -d ${POSTGRES_DB:-matstar}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  matstar-postgres-data:
