@@ -10,13 +10,13 @@ spring:
 
 matstar:
   auth:
-    jwt-secret: ${AUTH_JWT_SECRET:dev-only-matstar-jwt-secret-change-me}
-    issuer: ${AUTH_JWT_ISSUER:matstar}
-    token-ttl: ${AUTH_JWT_TTL:30d}
-    apple-client-id: ${APPLE_CLIENT_ID:}
+    jwt-secret: ${AUTH_JWT_SECRET}
+    issuer: ${AUTH_JWT_ISSUER}
+    token-ttl: ${AUTH_JWT_TTL}
+    apple-client-id: ${APPLE_CLIENT_ID}
 
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${SERVER_PORT}
 
 management:
   endpoints:
