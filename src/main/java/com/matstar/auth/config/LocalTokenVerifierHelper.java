@@ -11,7 +11,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 @UtilityClass
-class LocalSocialTokenVerifierHelper {
+class LocalTokenVerifierHelper {
 
     String resolveSubject(AuthProvider provider, String externalToken) {
         if (externalToken == null || externalToken.isBlank()) {

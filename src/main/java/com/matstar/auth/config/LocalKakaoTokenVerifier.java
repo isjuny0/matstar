@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Profile({"local", "test"})
-public class LocalSocialTokenVerifier implements SocialTokenVerifier {
+public class LocalKakaoTokenVerifier implements SocialTokenVerifier {
 
     @Override
     public AuthProvider provider() {
@@ -18,9 +18,9 @@ public class LocalSocialTokenVerifier implements SocialTokenVerifier {
     @Override
     public SocialPrincipal verify(String externalToken) {
         return new SocialPrincipal(
-                LocalSocialTokenVerifierHelper.resolveSubject(AuthProvider.KAKAO, externalToken),
+                LocalTokenVerifierHelper.resolveSubject(AuthProvider.KAKAO, externalToken),
                 null,
-                LocalSocialTokenVerifierHelper.resolveNickname(AuthProvider.KAKAO, externalToken),
+                LocalTokenVerifierHelper.resolveNickname(AuthProvider.KAKAO, externalToken),
                 null
         );
     }

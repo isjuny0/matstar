@@ -18,7 +18,7 @@ public class LocalAppleTokenVerifier implements SocialTokenVerifier {
     @Override
     public SocialPrincipal verify(String externalToken) {
         return new SocialPrincipal(
-                LocalSocialTokenVerifierHelper.resolveSubject(AuthProvider.APPLE, externalToken),
+                LocalTokenVerifierHelper.resolveSubject(AuthProvider.APPLE, externalToken),
                 null,
                 null,
                 null
