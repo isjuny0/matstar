@@ -40,11 +40,7 @@ git switch -c 'feat/apple-login#12'
 
 ### 1. 환경 변수 준비
 
-```bash
-cp .env.example .env
-```
-
-필요하면 `.env`에서 DB 계정과 포트를 수정합니다.
+`.env` 파일이 저장소 루트에 있으니 필요하면 값만 수정합니다.
 
 ### 2. 로컬 DB 실행
 
@@ -57,10 +53,13 @@ PostgreSQL 16 + PostGIS 컨테이너가 실행됩니다. 기본 호스트 포트
 ### 3. 테스트
 
 ```bash
+set -a
+source .env
+set +a
 gradle test
 ```
 
-테스트는 `test` 프로필과 H2 전용 Flyway 마이그레이션을 사용합니다.
+테스트는 `test` 프로필과 H2 전용 Flyway 마이그레이션을 사용합니다. 실행 전에 `.env`를 로드해야 합니다.
 
 ### 4. 서버 실행
 

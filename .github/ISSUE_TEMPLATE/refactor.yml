@@ -21,4 +21,3 @@ body:
       label: 완료 기준
     validations:
       required: true
-

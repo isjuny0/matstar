@@ -21,4 +21,3 @@ body:
       label: 기대 동작
     validations:
       required: true
-
