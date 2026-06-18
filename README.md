@@ -38,15 +38,56 @@ git switch -c 'feat/apple-login#12'
 
 ## 실행
 
+### 1. 환경 변수 준비
+
+```bash
+cp .env.example .env
+```
+
+필요하면 `.env`에서 DB 계정과 포트를 수정합니다.
+
+### 2. 로컬 DB 실행
+
+```bash
+docker compose up -d postgres
+```
+
+PostgreSQL 16 + PostGIS 컨테이너가 실행됩니다. 기본 호스트 포트는 기존 로컬 PostgreSQL과 충돌하지 않도록 `15432`를 사용합니다.
+
+### 3. 테스트
+
 ```bash
 gradle test
+```
+
+테스트는 `test` 프로필과 H2 전용 Flyway 마이그레이션을 사용합니다.
+
+### 4. 서버 실행
+
+```bash
+set -a
+source .env
+set +a
 gradle bootRun
 ```
 
-로컬 DB 환경 변수는 `.env.example`을 참고하세요.
+상태 확인:
+
+```bash
+curl http://localhost:8080/api/health
+```
+
+## 프로필
+
+- `local`: Docker Compose PostgreSQL/PostGIS 사용
+- `test`: H2 인메모리 DB 사용
+- `prod`: 환경 변수 기반 외부 DB 사용
+
+## CI
+
+GitHub Actions에서 push와 pull request 시 `gradle test`를 실행합니다.
 
 ## 문서
 
 - [개요](docs/개요.md)
 - [개발 계획](docs/개발-계획.md)
-
