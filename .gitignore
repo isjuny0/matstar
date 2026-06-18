@@ -1,0 +1,16 @@
+.DS_Store
+.idea/
+*.iml
+.gradle/
+build/
+out/
+
+*.log
+*.tmp
+
+.env
+.env.*
+!.env.example
+
+src/main/resources/application-local.yml
+
