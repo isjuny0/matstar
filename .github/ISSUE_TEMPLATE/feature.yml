@@ -1,6 +1,5 @@
 name: Feature request
 description: 새 기능이나 개선 요청을 정리합니다.
-title: "[feat]: "
 labels: ["feature"]
 body:
   - type: textarea

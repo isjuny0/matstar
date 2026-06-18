@@ -1,6 +1,5 @@
 name: Refactor
 description: 리팩터링 작업을 정리합니다.
-title: "[refactor]: "
 labels: ["refactor"]
 body:
   - type: textarea
@@ -21,4 +20,3 @@ body:
       label: 완료 기준
     validations:
       required: true
-
