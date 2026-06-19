@@ -3,6 +3,8 @@ package com.matstar.restaurant.service;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matstar.global.exception.ApiException;
+import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,9 +36,7 @@ public class KakaoLocalRestaurantClient {
     private String baseUrl;
 
     List<RestaurantEntity> searchNearby(double latitude, double longitude, int radiusMeters, int limit) {
-        if (!isEnabled()) {
-            return List.of();
-        }
+        validateConfiguration();
 
         String uri = baseUrl + "/v2/local/search/category.json?category_group_code=" + CATEGORY_GROUP_CODE_FD6
                 + "&x=" + longitude
@@ -47,9 +47,7 @@ public class KakaoLocalRestaurantClient {
     }
 
     List<RestaurantEntity> searchByKeyword(String query, Double latitude, Double longitude, int limit) {
-        if (!isEnabled()) {
-            return List.of();
-        }
+        validateConfiguration();
 
         String encodedQuery = URLEncoder.encode(query, StandardCharsets.UTF_8);
         StringBuilder uri = new StringBuilder(baseUrl)
@@ -64,8 +62,10 @@ public class KakaoLocalRestaurantClient {
         return fetchRestaurants(uri.toString());
     }
 
-    private boolean isEnabled() {
-        return restApiKey != null && !restApiKey.isBlank();
+    private void validateConfiguration() {
+        if (restApiKey == null || restApiKey.isBlank()) {
+            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
+        }
     }
 
     private List<RestaurantEntity> fetchRestaurants(String uri) {
@@ -77,7 +77,7 @@ public class KakaoLocalRestaurantClient {
             HttpResponse<String> response = HttpClient.newHttpClient()
                     .send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                return List.of();
+                throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
             }
 
             KakaoLocalSearchResponse kakaoResponse = objectMapper.readValue(response.body(), KakaoLocalSearchResponse.class);
@@ -97,11 +97,11 @@ public class KakaoLocalRestaurantClient {
                     .toList();
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            return List.of();
+            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
         } catch (IOException ex) {
-            return List.of();
+            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
         } catch (RuntimeException ex) {
-            return List.of();
+            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
         }
     }
 
