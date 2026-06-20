@@ -94,4 +94,8 @@ public class RestaurantEntity {
         this.latitude = latitude;
         this.longitude = longitude;
     }
+
+    public void markUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
+    }
 }

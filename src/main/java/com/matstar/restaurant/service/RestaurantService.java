@@ -3,49 +3,77 @@ package com.matstar.restaurant.service;
 import com.matstar.restaurant.api.dto.RestaurantResponse;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 @Service
-@RequiredArgsConstructor
 public class RestaurantService {
 
-    private static final String KAKAO_PROVIDER = "KAKAO";
+    private static final Logger log = LoggerFactory.getLogger(RestaurantService.class);
     private static final double EARTH_RADIUS_METERS = 6_371_000.0;
     private static final int DB_SEARCH_LIMIT = 200;
+    private static final Duration STALE_AFTER = Duration.ofDays(7);
+    private static final Duration REFRESH_THROTTLE = Duration.ofHours(24);
 
     private final RestaurantRepository restaurantRepository;
     private final KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
+    private final RestaurantRefreshService restaurantRefreshService;
+    private final TaskExecutor taskExecutor;
+    private final ConcurrentMap<String, Instant> lastRefreshAt = new ConcurrentHashMap<>();
+    private final Set<String> inFlightRefreshKeys = ConcurrentHashMap.newKeySet();
+
+    public RestaurantService(
+            RestaurantRepository restaurantRepository,
+            KakaoLocalRestaurantClient kakaoLocalRestaurantClient,
+            RestaurantRefreshService restaurantRefreshService,
+            @Qualifier("restaurantRefreshTaskExecutor") TaskExecutor taskExecutor
+    ) {
+        this.restaurantRepository = restaurantRepository;
+        this.kakaoLocalRestaurantClient = kakaoLocalRestaurantClient;
+        this.restaurantRefreshService = restaurantRefreshService;
+        this.taskExecutor = taskExecutor;
+    }
 
     @Transactional
     public List<RestaurantResponse> findNearby(double latitude, double longitude, int radiusMeters, int limit) {
-        List<RestaurantResponse> localResults = findNearbyFromDatabase(latitude, longitude, radiusMeters, limit);
-        if (!localResults.isEmpty()) {
-            return localResults;
+        List<RestaurantEntity> localResults = findNearbyEntities(latitude, longitude, radiusMeters, limit);
+        if (localResults.isEmpty()) {
+            refreshNearbyFromRemote(latitude, longitude, radiusMeters, limit);
+            localResults = findNearbyEntities(latitude, longitude, radiusMeters, limit);
+        } else if (isStale(localResults)) {
+            scheduleRefresh(refreshKeyForNearby(latitude, longitude, radiusMeters, limit),
+                    () -> refreshNearbyFromRemote(latitude, longitude, radiusMeters, limit));
         }
-
-        refreshNearbyFromRemote(latitude, longitude, radiusMeters, limit);
-        return findNearbyFromDatabase(latitude, longitude, radiusMeters, limit);
+        return toResponses(localResults, latitude, longitude);
     }
 
     @Transactional
     public List<RestaurantResponse> search(String query, Double latitude, Double longitude, int limit) {
-        List<RestaurantResponse> localResults = findByName(query, latitude, longitude, limit);
-        if (!localResults.isEmpty()) {
-            return localResults;
+        List<RestaurantEntity> localResults = findSearchEntities(query, latitude, longitude, limit);
+        if (localResults.isEmpty()) {
+            refreshSearchFromRemote(query, latitude, longitude, limit);
+            localResults = findSearchEntities(query, latitude, longitude, limit);
+        } else if (isStale(localResults)) {
+            scheduleRefresh(refreshKeyForSearch(query, latitude, longitude, limit),
+                    () -> refreshSearchFromRemote(query, latitude, longitude, limit));
         }
-
-        refreshSearchFromRemote(query, latitude, longitude, limit);
-        return findByName(query, latitude, longitude, limit);
+        return toResponses(localResults, latitude, longitude);
     }
 
-    private List<RestaurantResponse> findNearbyFromDatabase(double latitude, double longitude, int radiusMeters, int limit) {
+    private List<RestaurantEntity> findNearbyEntities(double latitude, double longitude, int radiusMeters, int limit) {
         BoundingBox boundingBox = BoundingBox.of(latitude, longitude, radiusMeters);
         return restaurantRepository.findAllByLatitudeBetweenAndLongitudeBetween(
                         boundingBox.minimumLatitude(),
@@ -53,63 +81,46 @@ public class RestaurantService {
                         boundingBox.minimumLongitude(),
                         boundingBox.maximumLongitude()
                 ).stream()
-                .map(restaurant -> toResponse(restaurant, latitude, longitude))
-                .filter(response -> response.distanceMeters() != null && response.distanceMeters() <= radiusMeters)
-                .sorted(Comparator.comparing(RestaurantResponse::distanceMeters).thenComparing(RestaurantResponse::name))
+                .filter(restaurant -> distanceMeters(latitude, longitude, restaurant) <= radiusMeters)
+                .sorted(Comparator.<RestaurantEntity, Long>comparing(restaurant -> distanceMeters(latitude, longitude, restaurant))
+                        .thenComparing(RestaurantEntity::getName))
                 .limit(limit)
                 .toList();
     }
 
-    private List<RestaurantResponse> findByName(String query, Double latitude, Double longitude, int limit) {
+    private List<RestaurantEntity> findSearchEntities(String query, Double latitude, Double longitude, int limit) {
         String normalizedQuery = query.trim();
         return restaurantRepository.findByNameContainingIgnoreCase(
                         normalizedQuery,
                         PageRequest.of(0, Math.max(limit, DB_SEARCH_LIMIT))
                 ).stream()
-                .map(restaurant -> toResponse(restaurant, latitude, longitude))
-                .sorted(Comparator.comparing(RestaurantResponse::distanceMeters, Comparator.nullsLast(Long::compareTo))
-                        .thenComparing(RestaurantResponse::name))
+                .sorted(Comparator.comparing((RestaurantEntity restaurant) -> distanceMeters(latitude, longitude, restaurant),
+                                Comparator.nullsLast(Long::compareTo))
+                        .thenComparing(RestaurantEntity::getName))
                 .limit(limit)
                 .toList();
     }
 
     private void refreshNearbyFromRemote(double latitude, double longitude, int radiusMeters, int limit) {
-        List<RestaurantEntity> fetchedRestaurants = kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit);
-        upsertAll(fetchedRestaurants);
+        restaurantRefreshService.syncFetchedRestaurants(
+                kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit)
+        );
     }
 
     private void refreshSearchFromRemote(String query, Double latitude, Double longitude, int limit) {
-        List<RestaurantEntity> fetchedRestaurants = kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit);
-        upsertAll(fetchedRestaurants);
+        restaurantRefreshService.syncFetchedRestaurants(
+                kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit)
+        );
     }
 
-    private void upsertAll(List<RestaurantEntity> fetchedRestaurants) {
-        for (RestaurantEntity fetchedRestaurant : fetchedRestaurants) {
-            Optional<RestaurantEntity> existing = restaurantRepository.findByProviderAndProviderPlaceId(
-                    fetchedRestaurant.getProvider(),
-                    fetchedRestaurant.getProviderPlaceId()
-            );
-            if (existing.isPresent()) {
-                RestaurantEntity restaurant = existing.get();
-                restaurant.updateFrom(
-                        fetchedRestaurant.getName(),
-                        fetchedRestaurant.getCategory(),
-                        fetchedRestaurant.getAddress(),
-                        fetchedRestaurant.getLatitude(),
-                        fetchedRestaurant.getLongitude()
-                );
-                restaurantRepository.save(restaurant);
-                continue;
-            }
-            restaurantRepository.save(fetchedRestaurant);
-        }
+    private List<RestaurantResponse> toResponses(List<RestaurantEntity> restaurants, Double latitude, Double longitude) {
+        return restaurants.stream()
+                .map(restaurant -> toResponse(restaurant, latitude, longitude))
+                .toList();
     }
 
     private RestaurantResponse toResponse(RestaurantEntity restaurant, Double latitude, Double longitude) {
-        Long distanceMeters = null;
-        if (latitude != null && longitude != null) {
-            distanceMeters = Math.round(haversineMeters(latitude, longitude, restaurant.getLatitude(), restaurant.getLongitude()));
-        }
+        Long distanceMeters = distanceMeters(latitude, longitude, restaurant);
         return new RestaurantResponse(
                 restaurant.getId(),
                 restaurant.getProvider(),
@@ -120,6 +131,52 @@ public class RestaurantService {
                 restaurant.getLongitude(),
                 distanceMeters
         );
+    }
+
+    private Long distanceMeters(Double latitude, Double longitude, RestaurantEntity restaurant) {
+        if (latitude == null || longitude == null) {
+            return null;
+        }
+        return Math.round(haversineMeters(latitude, longitude, restaurant.getLatitude(), restaurant.getLongitude()));
+    }
+
+    private boolean isStale(List<RestaurantEntity> restaurants) {
+        Instant cutoff = Instant.now().minus(STALE_AFTER);
+        return restaurants.stream()
+                .map(RestaurantEntity::getUpdatedAt)
+                .anyMatch(updatedAt -> updatedAt == null || updatedAt.isBefore(cutoff));
+    }
+
+    private void scheduleRefresh(String refreshKey, Runnable refreshAction) {
+        Instant now = Instant.now();
+        Instant lastRefresh = lastRefreshAt.get(refreshKey);
+        if (lastRefresh != null && lastRefresh.plus(REFRESH_THROTTLE).isAfter(now)) {
+            return;
+        }
+        if (!inFlightRefreshKeys.add(refreshKey)) {
+            return;
+        }
+        lastRefreshAt.put(refreshKey, now);
+        try {
+            taskExecutor.execute(() -> {
+                try {
+                    refreshAction.run();
+                } finally {
+                    inFlightRefreshKeys.remove(refreshKey);
+                }
+            });
+        } catch (RuntimeException ex) {
+            inFlightRefreshKeys.remove(refreshKey);
+            log.warn("Failed to schedule restaurant refresh for key={}", refreshKey, ex);
+        }
+    }
+
+    private String refreshKeyForNearby(double latitude, double longitude, int radiusMeters, int limit) {
+        return "nearby:" + latitude + ':' + longitude + ':' + radiusMeters + ':' + limit;
+    }
+
+    private String refreshKeyForSearch(String query, Double latitude, Double longitude, int limit) {
+        return "search:" + query.trim() + ':' + latitude + ':' + longitude + ':' + limit;
     }
 
     private double haversineMeters(double latitude1, double longitude1, double latitude2, double longitude2) {
