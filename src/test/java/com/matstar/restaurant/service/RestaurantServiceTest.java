@@ -55,7 +55,7 @@ class RestaurantServiceTest {
         markStale(restaurant.getId());
 
         var responses = restaurantService.findNearby(37.5665, 126.9780, 1000, 10);
-        var repeatedResponses = restaurantService.findNearby(37.5665, 126.9780, 1000, 10);
+        var repeatedResponses = restaurantService.findNearby(37.56654, 126.97804, 1000, 10);
 
         assertThat(responses).hasSize(1);
         assertThat(repeatedResponses).hasSize(1);
@@ -76,8 +76,8 @@ class RestaurantServiceTest {
         ));
         markStale(restaurant.getId());
 
-        var responses = restaurantService.search("국밥", null, null, 10);
-        var repeatedResponses = restaurantService.search("국밥", null, null, 10);
+        var responses = restaurantService.search("국밥", 35.1796, 129.0756, 10);
+        var repeatedResponses = restaurantService.search("국밥", 35.17964, 129.07564, 10);
 
         assertThat(responses).hasSize(1);
         assertThat(repeatedResponses).hasSize(1);

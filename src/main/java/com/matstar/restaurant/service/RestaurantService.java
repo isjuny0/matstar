@@ -7,7 +7,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -47,7 +47,6 @@ public class RestaurantService {
         this.taskExecutor = taskExecutor;
     }
 
-    @Transactional
     public List<RestaurantResponse> findNearby(double latitude, double longitude, int radiusMeters, int limit) {
         List<RestaurantEntity> localResults = findNearbyEntities(latitude, longitude, radiusMeters, limit);
         if (localResults.isEmpty()) {
@@ -60,7 +59,6 @@ public class RestaurantService {
         return toResponses(localResults, latitude, longitude);
     }
 
-    @Transactional
     public List<RestaurantResponse> search(String query, Double latitude, Double longitude, int limit) {
         List<RestaurantEntity> localResults = findSearchEntities(query, latitude, longitude, limit);
         if (localResults.isEmpty()) {
@@ -172,11 +170,18 @@ public class RestaurantService {
     }
 
     private String refreshKeyForNearby(double latitude, double longitude, int radiusMeters, int limit) {
-        return "nearby:" + latitude + ':' + longitude + ':' + radiusMeters + ':' + limit;
+        return "nearby:" + normalizeCoordinate(latitude) + ':' + normalizeCoordinate(longitude) + ':' + radiusMeters + ':' + limit;
     }
 
     private String refreshKeyForSearch(String query, Double latitude, Double longitude, int limit) {
-        return "search:" + query.trim() + ':' + latitude + ':' + longitude + ':' + limit;
+        return "search:" + query.trim() + ':' + normalizeCoordinate(latitude) + ':' + normalizeCoordinate(longitude) + ':' + limit;
+    }
+
+    private String normalizeCoordinate(Double coordinate) {
+        if (coordinate == null) {
+            return "null";
+        }
+        return String.format(Locale.ROOT, "%.4f", Math.round(coordinate * 10_000.0) / 10_000.0);
     }
 
     private double haversineMeters(double latitude1, double longitude1, double latitude2, double longitude2) {
