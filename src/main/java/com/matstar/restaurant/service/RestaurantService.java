@@ -1,6 +1,8 @@
 package com.matstar.restaurant.service;
 
 import com.matstar.restaurant.api.dto.RestaurantResponse;
+import com.matstar.global.exception.ApiException;
+import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.springframework.data.domain.PageRequest;
@@ -9,6 +11,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -48,6 +51,8 @@ public class RestaurantService {
     }
 
     public List<RestaurantResponse> findNearby(double latitude, double longitude, int radiusMeters, int limit) {
+        validatePositive(radiusMeters);
+        validatePositive(limit);
         List<RestaurantEntity> localResults = findNearbyEntities(latitude, longitude, radiusMeters, limit);
         if (localResults.isEmpty()) {
             refreshNearbyFromRemote(latitude, longitude, radiusMeters, limit);
@@ -60,6 +65,8 @@ public class RestaurantService {
     }
 
     public List<RestaurantResponse> search(String query, Double latitude, Double longitude, int limit) {
+        validateSearchQuery(query);
+        validatePositive(limit);
         List<RestaurantEntity> localResults = findSearchEntities(query, latitude, longitude, limit);
         if (localResults.isEmpty()) {
             refreshSearchFromRemote(query, latitude, longitude, limit);
@@ -182,6 +189,18 @@ public class RestaurantService {
             return "null";
         }
         return String.format(Locale.ROOT, "%.4f", Math.round(coordinate * 10_000.0) / 10_000.0);
+    }
+
+    private void validateSearchQuery(String query) {
+        if (!StringUtils.hasText(query)) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+    }
+
+    private void validatePositive(int value) {
+        if (value < 1) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
     }
 
     private double haversineMeters(double latitude1, double longitude1, double latitude2, double longitude2) {

@@ -1,5 +1,6 @@
 package com.matstar.restaurant.service;
 
+import com.matstar.global.exception.ApiException;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +18,7 @@ import java.time.Instant;
 import java.util.concurrent.RejectedExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
@@ -85,6 +87,18 @@ class RestaurantServiceTest {
         assertThat(repeatedResponses).hasSize(1);
         assertThat(responses.get(0).name()).isEqualTo("국밥집");
         verify(taskExecutor, times(1)).execute(any(Runnable.class));
+    }
+
+    @Test
+    void searchRejectsBlankQuery() {
+        assertThatThrownBy(() -> restaurantService.search("   ", 37.5665, 126.9780, 10))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void findNearbyRejectsNonPositiveLimit() {
+        assertThatThrownBy(() -> restaurantService.findNearby(37.5665, 126.9780, 1000, 0))
+                .isInstanceOf(ApiException.class);
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.matstar.global.dto.SuccessMessage;
 import com.matstar.restaurant.api.dto.RestaurantResponse;
 import com.matstar.restaurant.service.RestaurantService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -14,6 +15,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/restaurants")
+@Validated
 @RequiredArgsConstructor
 public class RestaurantController {
 
@@ -25,8 +27,8 @@ public class RestaurantController {
     public ResponseDto<List<RestaurantResponse>> nearby(
             @RequestParam double latitude,
             @RequestParam double longitude,
-            @RequestParam int radiusMeters,
-            @RequestParam int limit
+            @RequestParam @jakarta.validation.constraints.Positive int radiusMeters,
+            @RequestParam @jakarta.validation.constraints.Positive int limit
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
@@ -36,10 +38,10 @@ public class RestaurantController {
 
     @GetMapping("/search")
     public ResponseDto<List<RestaurantResponse>> search(
-            @RequestParam String query,
+            @RequestParam @jakarta.validation.constraints.NotBlank String query,
             @RequestParam(required = false) Double latitude,
             @RequestParam(required = false) Double longitude,
-            @RequestParam int limit
+            @RequestParam @jakarta.validation.constraints.Positive int limit
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,

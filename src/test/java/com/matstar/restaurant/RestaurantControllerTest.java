@@ -98,4 +98,26 @@ class RestaurantControllerTest {
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].name").value("국밥집"));
     }
+
+    @Test
+    @WithMockUser
+    void nearbyRejectsInvalidLimit() throws Exception {
+        mockMvc.perform(get("/api/restaurants/nearby")
+                        .param("latitude", "37.5665")
+                        .param("longitude", "126.9780")
+                        .param("radiusMeters", "2000")
+                        .param("limit", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @WithMockUser
+    void searchRejectsBlankQuery() throws Exception {
+        mockMvc.perform(get("/api/restaurants/search")
+                        .param("query", "   ")
+                        .param("limit", "10"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
 }
