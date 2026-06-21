@@ -14,9 +14,11 @@ import org.springframework.test.context.ActiveProfiles;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.RejectedExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -54,8 +56,8 @@ class RestaurantServiceTest {
         ));
         markStale(restaurant.getId());
 
-        var responses = restaurantService.findNearby(37.5665, 126.9780, 1000, 10);
-        var repeatedResponses = restaurantService.findNearby(37.56654, 126.97804, 1000, 10);
+        var responses = restaurantService.findNearby(37.5665, 126.9780, 1200, 10);
+        var repeatedResponses = restaurantService.findNearby(37.56654, 126.97804, 1200, 10);
 
         assertThat(responses).hasSize(1);
         assertThat(repeatedResponses).hasSize(1);
@@ -83,6 +85,31 @@ class RestaurantServiceTest {
         assertThat(repeatedResponses).hasSize(1);
         assertThat(responses.get(0).name()).isEqualTo("국밥집");
         verify(taskExecutor, times(1)).execute(any(Runnable.class));
+    }
+
+    @Test
+    void schedulesRefreshAgainWhenExecutorRejectsFirstAttempt() {
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "stale-3",
+                "거절된 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        markStale(restaurant.getId());
+
+        doThrow(new RejectedExecutionException("queue full"))
+                .doNothing()
+                .when(taskExecutor).execute(any(Runnable.class));
+
+        var firstResponses = restaurantService.findNearby(37.5665, 126.9780, 1000, 11);
+        var secondResponses = restaurantService.findNearby(37.56654, 126.97804, 1000, 11);
+
+        assertThat(firstResponses).hasSize(1);
+        assertThat(secondResponses).hasSize(1);
+        verify(taskExecutor, times(2)).execute(any(Runnable.class));
     }
 
     private void markStale(Long restaurantId) {

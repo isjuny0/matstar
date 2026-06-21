@@ -154,7 +154,6 @@ public class RestaurantService {
         if (!inFlightRefreshKeys.add(refreshKey)) {
             return;
         }
-        lastRefreshAt.put(refreshKey, now);
         try {
             taskExecutor.execute(() -> {
                 try {
@@ -163,6 +162,7 @@ public class RestaurantService {
                     inFlightRefreshKeys.remove(refreshKey);
                 }
             });
+            lastRefreshAt.put(refreshKey, now);
         } catch (RuntimeException ex) {
             inFlightRefreshKeys.remove(refreshKey);
             log.warn("Failed to schedule restaurant refresh for key={}", refreshKey, ex);
