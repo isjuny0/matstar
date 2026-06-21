@@ -1,0 +1,136 @@
+package com.matstar.restaurant.service;
+
+import com.matstar.global.exception.ApiException;
+import com.matstar.restaurant.entity.RestaurantEntity;
+import com.matstar.restaurant.repository.RestaurantRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.RejectedExecutionException;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+@SpringBootTest
+@ActiveProfiles("test")
+class RestaurantServiceTest {
+
+    @Autowired
+    private RestaurantService restaurantService;
+
+    @Autowired
+    private RestaurantRepository restaurantRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @MockBean(name = "restaurantRefreshTaskExecutor")
+    private TaskExecutor taskExecutor;
+
+    @BeforeEach
+    void setUp() {
+        restaurantRepository.deleteAll();
+    }
+
+    @Test
+    void findNearbySchedulesRefreshWhenDataIsStale() {
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "stale-1",
+                "오래된 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        markStale(restaurant.getId());
+
+        var responses = restaurantService.findNearby(37.5665, 126.9780, 1200, 10);
+        var repeatedResponses = restaurantService.findNearby(37.56654, 126.97804, 1200, 10);
+
+        assertThat(responses).hasSize(1);
+        assertThat(repeatedResponses).hasSize(1);
+        assertThat(responses.get(0).name()).isEqualTo("오래된 식당");
+        verify(taskExecutor, times(1)).execute(any(Runnable.class));
+    }
+
+    @Test
+    void searchSchedulesRefreshWhenDataIsStale() {
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "stale-2",
+                "국밥집",
+                "한식",
+                "부산",
+                35.1796,
+                129.0756
+        ));
+        markStale(restaurant.getId());
+
+        var responses = restaurantService.search("국밥", 35.1796, 129.0756, 10);
+        var repeatedResponses = restaurantService.search("국밥", 35.17964, 129.07564, 10);
+
+        assertThat(responses).hasSize(1);
+        assertThat(repeatedResponses).hasSize(1);
+        assertThat(responses.get(0).name()).isEqualTo("국밥집");
+        verify(taskExecutor, times(1)).execute(any(Runnable.class));
+    }
+
+    @Test
+    void searchRejectsBlankQuery() {
+        assertThatThrownBy(() -> restaurantService.search("   ", 37.5665, 126.9780, 10))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void findNearbyRejectsNonPositiveLimit() {
+        assertThatThrownBy(() -> restaurantService.findNearby(37.5665, 126.9780, 1000, 0))
+                .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void schedulesRefreshAgainWhenExecutorRejectsFirstAttempt() {
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "stale-3",
+                "거절된 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        markStale(restaurant.getId());
+
+        doThrow(new RejectedExecutionException("queue full"))
+                .doNothing()
+                .when(taskExecutor).execute(any(Runnable.class));
+
+        var firstResponses = restaurantService.findNearby(37.5665, 126.9780, 1000, 11);
+        var secondResponses = restaurantService.findNearby(37.56654, 126.97804, 1000, 11);
+
+        assertThat(firstResponses).hasSize(1);
+        assertThat(secondResponses).hasSize(1);
+        verify(taskExecutor, times(2)).execute(any(Runnable.class));
+    }
+
+    private void markStale(Long restaurantId) {
+        jdbcTemplate.update(
+                "update restaurants set updated_at = ? where id = ?",
+                Timestamp.from(Instant.now().minus(Duration.ofDays(8))),
+                restaurantId
+        );
+    }
+}

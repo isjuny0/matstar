@@ -17,6 +17,11 @@ matstar:
     token-ttl: ${AUTH_JWT_TTL}
     apple-client-id: ${APPLE_CLIENT_ID}
 
+kakao:
+  local:
+    rest-api-key: ${KAKAO_LOCAL_REST_API_KEY:}
+    base-url: ${KAKAO_LOCAL_BASE_URL:https://dapi.kakao.com}
+
 server:
   port: ${SERVER_PORT}
 
