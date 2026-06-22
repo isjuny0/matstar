@@ -129,6 +129,60 @@ class RatingControllerTest {
         assertThat(idempotencyRecordRepository.count()).isEqualTo(1);
     }
 
+    @Test
+    void createRatingRejectsMissingIdempotencyKey() throws Exception {
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-test-3",
+                "헤더 누락 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-token-3");
+        String requestBody = """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(restaurant.getId());
+
+        mockMvc.perform(post("/api/ratings")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void createRatingRejectsInvalidBody() throws Exception {
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-test-4",
+                "바디 오류 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-token-4");
+        String requestBody = """
+                {
+                  "restaurantId": %d
+                }
+                """.formatted(restaurant.getId());
+
+        mockMvc.perform(post("/api/ratings")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("Idempotency-Key", "rating-key-4")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
     private JsonNode postRating(String accessToken, String idempotencyKey, String requestBody) throws Exception {
         String responseBody = mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)

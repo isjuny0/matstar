@@ -101,7 +101,7 @@ CREATE TABLE idempotency_records (
     user_id BIGINT NOT NULL,
     idempotency_key VARCHAR(120) NOT NULL,
     request_hash VARCHAR(128) NOT NULL,
-    response_body CLOB,
+    response_body VARCHAR(4000),
     expires_at TIMESTAMP NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, idempotency_key)

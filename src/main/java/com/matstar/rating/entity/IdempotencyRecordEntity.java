@@ -3,7 +3,6 @@ package com.matstar.rating.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Lob;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
@@ -24,8 +23,7 @@ public class IdempotencyRecordEntity {
     @Column(name = "request_hash", nullable = false, length = 128)
     private String requestHash;
 
-    @Lob
-    @Column(name = "response_body")
+    @Column(name = "response_body", length = 4000)
     private String responseBody;
 
     @Column(name = "expires_at", nullable = false)

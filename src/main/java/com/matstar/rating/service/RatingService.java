@@ -27,6 +27,9 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 
 @Service
 @RequiredArgsConstructor
@@ -42,9 +45,14 @@ public class RatingService {
     private final RatingRepository ratingRepository;
     private final IdempotencyRecordRepository idempotencyRecordRepository;
     private final ObjectMapper objectMapper;
+    private final ConcurrentHashMap<String, ReentrantLock> idempotencyLocks = new ConcurrentHashMap<>();
 
     @Transactional
     public RatingResponse createRating(Long profileId, String idempotencyKey, RatingCreateRequest request) {
+        return withIdempotencyLock(buildLockKey(profileId, idempotencyKey), () -> createRatingInternal(profileId, idempotencyKey, request));
+    }
+
+    private RatingResponse createRatingInternal(Long profileId, String idempotencyKey, RatingCreateRequest request) {
         validateCreateRequest(profileId, idempotencyKey, request);
 
         String normalizedReview = normalizeReview(request.review());
@@ -67,6 +75,26 @@ public class RatingService {
         RatingResponse response = createAndSaveRating(targets.profile(), targets.restaurant(), request.score(), normalizedReview, now);
         saveIdempotencyRecord(profileId, idempotencyKey, requestHash, response, now);
         return response;
+    }
+
+    private String buildLockKey(Long profileId, String idempotencyKey) {
+        return profileId + ":" + idempotencyKey;
+    }
+
+    private <T> T withIdempotencyLock(String lockKey, Supplier<T> action) {
+        ReentrantLock lock = idempotencyLocks.computeIfAbsent(lockKey, ignored -> new ReentrantLock());
+        lock.lock();
+        try {
+            return action.get();
+        } finally {
+            try {
+                lock.unlock();
+            } finally {
+                if (!lock.isLocked() && !lock.hasQueuedThreads()) {
+                    idempotencyLocks.remove(lockKey, lock);
+                }
+            }
+        }
     }
 
     private void validateCreateRequest(Long profileId, String idempotencyKey, RatingCreateRequest request) {
