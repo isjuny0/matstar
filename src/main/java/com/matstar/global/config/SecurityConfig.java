@@ -18,6 +18,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 @Configuration
@@ -62,7 +63,7 @@ public class SecurityConfig {
             HttpServletResponse response,
             ObjectMapper objectMapper,
             GlobalErrorCode errorCode
-    ) throws java.io.IOException {
+    ) throws IOException {
         response.setStatus(errorCode.getHttpStatus().value());
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

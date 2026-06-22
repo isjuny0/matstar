@@ -75,6 +75,19 @@ class JwtAuthenticationIntegrationTest {
                 .andExpect(jsonPath("$.content[0].name").value("인증 식당"));
     }
 
+    @Test
+    void publicLoginIgnoresInvalidBearerHeader() throws Exception {
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "jwt-auth-token-2", null);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .header("Authorization", "Bearer invalid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.accessToken").exists());
+    }
+
     private String loginAndGetAccessToken() throws Exception {
         SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "jwt-auth-token", null);
         String responseBody = mockMvc.perform(post("/api/auth/login")

@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -26,6 +27,15 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenService jwtTokenService;
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return path.startsWith("/api/auth/")
+                || "/api/health".equals(path)
+                || "/actuator/health".equals(path)
+                || "/actuator/info".equals(path);
+    }
 
     @Override
     protected void doFilterInternal(
@@ -50,7 +60,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String accessToken = authorization.substring("Bearer ".length()).trim();
         try {
             AuthenticatedProfile profile = jwtTokenService.validateAccessToken(accessToken);
-            var authentication = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+            var authentication = new UsernamePasswordAuthenticationToken(
                     profile,
                     accessToken,
                     List.of()
