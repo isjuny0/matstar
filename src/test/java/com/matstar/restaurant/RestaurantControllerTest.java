@@ -1,6 +1,8 @@
 package com.matstar.restaurant;
 
 import com.matstar.restaurant.entity.RestaurantEntity;
+import com.matstar.rating.repository.IdempotencyRecordRepository;
+import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,8 +29,16 @@ class RestaurantControllerTest {
     @Autowired
     private RestaurantRepository restaurantRepository;
 
+    @Autowired
+    private RatingRepository ratingRepository;
+
+    @Autowired
+    private IdempotencyRecordRepository idempotencyRecordRepository;
+
     @BeforeEach
     void setUp() {
+        ratingRepository.deleteAll();
+        idempotencyRecordRepository.deleteAll();
         restaurantRepository.deleteAll();
     }
 
