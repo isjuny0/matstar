@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.api.dto.SocialLoginRequest;
 import com.matstar.auth.domain.AuthProvider;
+import com.matstar.rating.repository.IdempotencyRecordRepository;
+import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,8 +36,16 @@ class JwtAuthenticationIntegrationTest {
     @Autowired
     private RestaurantRepository restaurantRepository;
 
+    @Autowired
+    private RatingRepository ratingRepository;
+
+    @Autowired
+    private IdempotencyRecordRepository idempotencyRecordRepository;
+
     @BeforeEach
     void setUp() {
+        ratingRepository.deleteAll();
+        idempotencyRecordRepository.deleteAll();
         restaurantRepository.deleteAll();
     }
 

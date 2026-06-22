@@ -1,6 +1,8 @@
 package com.matstar.restaurant.service;
 
 import com.matstar.global.exception.ApiException;
+import com.matstar.rating.repository.IdempotencyRecordRepository;
+import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,11 +39,19 @@ class RestaurantServiceTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private RatingRepository ratingRepository;
+
+    @Autowired
+    private IdempotencyRecordRepository idempotencyRecordRepository;
+
     @MockBean(name = "restaurantRefreshTaskExecutor")
     private TaskExecutor taskExecutor;
 
     @BeforeEach
     void setUp() {
+        ratingRepository.deleteAll();
+        idempotencyRecordRepository.deleteAll();
         restaurantRepository.deleteAll();
     }
 

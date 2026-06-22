@@ -1,1 +1,0 @@
--- no-op for test schema; nickname is not unique in the H2 test schema
