@@ -45,73 +45,41 @@ public class RatingService {
 
     @Transactional
     public RatingResponse createRating(Long profileId, String idempotencyKey, RatingCreateRequest request) {
-        validateProfileId(profileId);
-        validateIdempotencyKey(idempotencyKey);
-        validateScore(request.score());
+        validateCreateRequest(profileId, idempotencyKey, request);
 
         String normalizedReview = normalizeReview(request.review());
+        validateReviewLength(normalizedReview);
+
         String requestHash = hashRequest(profileId, request.restaurantId(), request.score(), normalizedReview);
         Instant now = Instant.now();
 
-        IdempotencyRecordEntity existingRecord = idempotencyRecordRepository
-                .findByIdUserIdAndIdIdempotencyKey(profileId, idempotencyKey)
-                .orElse(null);
-        if (existingRecord != null) {
-            if (existingRecord.isExpired(now)) {
-                idempotencyRecordRepository.delete(existingRecord);
-                idempotencyRecordRepository.flush();
-            } else if (!existingRecord.getRequestHash().equals(requestHash)) {
-                throw new ApiException(GlobalErrorCode.CONFLICT);
-            } else {
-                return deserialize(existingRecord.getResponseBody());
-            }
+        IdempotencyRecordEntity existingRecord = loadExistingIdempotencyRecord(profileId, idempotencyKey);
+        RatingResponse existingResponse = handleExistingRecord(existingRecord, requestHash, now);
+        if (existingResponse != null) {
+            return existingResponse;
         }
 
-        ProfileEntity profile = profileRepository.findById(profileId)
-                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
-        RestaurantEntity restaurant = restaurantRepository.findById(request.restaurantId())
-                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
-
-        if (ratingRepository.existsByProfileIdAndRestaurantId(profileId, restaurant.getId())) {
+        RatingTargets targets = loadProfileAndRestaurant(profileId, request.restaurantId());
+        if (ratingRepository.existsByProfileIdAndRestaurantId(profileId, targets.restaurant().getId())) {
             throw new ApiException(GlobalErrorCode.DUPLICATE_RATING);
         }
 
-        RatingEntity rating = new RatingEntity(profile, restaurant, request.score(), normalizedReview, now);
-        RatingEntity savedRating;
-        try {
-            savedRating = ratingRepository.save(rating);
-        } catch (DataIntegrityViolationException ex) {
-            throw new ApiException(GlobalErrorCode.DUPLICATE_RATING);
-        }
-        RatingResponse response = new RatingResponse(
-                savedRating.getId(),
-                restaurant.getId(),
-                savedRating.getScore(),
-                savedRating.getReview(),
-                savedRating.getVisitedAt()
-        );
-
-        IdempotencyRecordEntity record = new IdempotencyRecordEntity(
-                new IdempotencyRecordId(profileId, idempotencyKey),
-                requestHash,
-                200,
-                serialize(response),
-                now.plus(IDEMPOTENCY_TTL)
-        );
-        idempotencyRecordRepository.save(record);
+        RatingResponse response = createAndSaveRating(targets.profile(), targets.restaurant(), request.score(), normalizedReview, now);
+        saveIdempotencyRecord(profileId, idempotencyKey, requestHash, response, now);
         return response;
     }
 
-    private void validateProfileId(Long profileId) {
+    private void validateCreateRequest(Long profileId, String idempotencyKey, RatingCreateRequest request) {
         if (profileId == null) {
             throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
         }
-    }
-
-    private void validateIdempotencyKey(String idempotencyKey) {
+        if (request == null) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
         if (!StringUtils.hasText(idempotencyKey) || idempotencyKey.length() > 120) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
+        validateScore(request.score());
     }
 
     private void validateScore(BigDecimal score) {
@@ -128,11 +96,81 @@ public class RatingService {
             return null;
         }
 
-        String normalized = review.trim();
-        if (normalized.length() > 100) {
+        return review.trim();
+    }
+
+    private void validateReviewLength(String review) {
+        if (review != null && review.length() > 100) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
-        return normalized;
+    }
+
+    private IdempotencyRecordEntity loadExistingIdempotencyRecord(Long profileId, String idempotencyKey) {
+        return idempotencyRecordRepository.findByIdUserIdAndIdIdempotencyKey(profileId, idempotencyKey)
+                .orElse(null);
+    }
+
+    private RatingResponse handleExistingRecord(IdempotencyRecordEntity existingRecord, String requestHash, Instant now) {
+        if (existingRecord == null) {
+            return null;
+        }
+        if (existingRecord.isExpired(now)) {
+            idempotencyRecordRepository.delete(existingRecord);
+            idempotencyRecordRepository.flush();
+            return null;
+        }
+        if (!existingRecord.getRequestHash().equals(requestHash)) {
+            throw new ApiException(GlobalErrorCode.CONFLICT);
+        }
+        return deserialize(existingRecord.getResponseBody());
+    }
+
+    private RatingTargets loadProfileAndRestaurant(Long profileId, Long restaurantId) {
+        ProfileEntity profile = profileRepository.findById(profileId)
+                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+        RestaurantEntity restaurant = restaurantRepository.findById(restaurantId)
+                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+        return new RatingTargets(profile, restaurant);
+    }
+
+    private RatingResponse createAndSaveRating(
+            ProfileEntity profile,
+            RestaurantEntity restaurant,
+            BigDecimal score,
+            String review,
+            Instant now
+    ) {
+        RatingEntity rating = new RatingEntity(profile, restaurant, score, review, now);
+        RatingEntity savedRating;
+        try {
+            savedRating = ratingRepository.save(rating);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ApiException(GlobalErrorCode.DUPLICATE_RATING);
+        }
+        return new RatingResponse(
+                savedRating.getId(),
+                restaurant.getId(),
+                savedRating.getScore(),
+                savedRating.getReview(),
+                savedRating.getVisitedAt()
+        );
+    }
+
+    private void saveIdempotencyRecord(
+            Long profileId,
+            String idempotencyKey,
+            String requestHash,
+            RatingResponse response,
+            Instant now
+    ) {
+        IdempotencyRecordEntity record = new IdempotencyRecordEntity(
+                new IdempotencyRecordId(profileId, idempotencyKey),
+                requestHash,
+                200,
+                serialize(response),
+                now.plus(IDEMPOTENCY_TTL)
+        );
+        idempotencyRecordRepository.save(record);
     }
 
     private String hashRequest(Long profileId, Long restaurantId, BigDecimal score, String review) {
@@ -159,5 +197,8 @@ public class RatingService {
         } catch (JsonProcessingException ex) {
             throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
         }
+    }
+
+    private record RatingTargets(ProfileEntity profile, RestaurantEntity restaurant) {
     }
 }
