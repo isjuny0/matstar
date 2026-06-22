@@ -1,0 +1,104 @@
+package com.matstar.global.config;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matstar.auth.api.dto.SocialLoginRequest;
+import com.matstar.auth.domain.AuthProvider;
+import com.matstar.restaurant.entity.RestaurantEntity;
+import com.matstar.restaurant.repository.RestaurantRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class JwtAuthenticationIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private RestaurantRepository restaurantRepository;
+
+    @BeforeEach
+    void setUp() {
+        restaurantRepository.deleteAll();
+    }
+
+    @Test
+    void protectedEndpointRejectsMissingJwt() throws Exception {
+        mockMvc.perform(get("/api/restaurants/nearby")
+                        .param("latitude", "37.5665")
+                        .param("longitude", "126.9780")
+                        .param("radiusMeters", "1000")
+                        .param("limit", "10"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void protectedEndpointAcceptsJwtIssuedByLogin() throws Exception {
+        restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "auth-test-1",
+                "인증 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+
+        String accessToken = loginAndGetAccessToken();
+
+        mockMvc.perform(get("/api/restaurants/nearby")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .param("latitude", "37.5665")
+                        .param("longitude", "126.9780")
+                        .param("radiusMeters", "1000")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content[0].name").value("인증 식당"));
+    }
+
+    @Test
+    void publicLoginIgnoresInvalidBearerHeader() throws Exception {
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "jwt-auth-token-2", null);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .header("Authorization", "Bearer invalid-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.accessToken").exists());
+    }
+
+    private String loginAndGetAccessToken() throws Exception {
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "jwt-auth-token", null);
+        String responseBody = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode root = objectMapper.readTree(responseBody);
+        return root.path("content").path("accessToken").asText();
+    }
+}
