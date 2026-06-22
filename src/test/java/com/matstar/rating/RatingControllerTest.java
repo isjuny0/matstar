@@ -91,6 +91,44 @@ class RatingControllerTest {
         assertThat(idempotencyRecordRepository.count()).isEqualTo(1);
     }
 
+    @Test
+    void createRatingRejectsDuplicateRestaurantForSameUser() throws Exception {
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-test-2",
+                "중복 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-token-2");
+        String requestBody = """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(restaurant.getId());
+
+        mockMvc.perform(post("/api/ratings")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("Idempotency-Key", "rating-key-2")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/ratings")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("Idempotency-Key", "rating-key-3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_RATING"));
+
+        assertThat(ratingRepository.count()).isEqualTo(1);
+        assertThat(idempotencyRecordRepository.count()).isEqualTo(1);
+    }
+
     private JsonNode postRating(String accessToken, String idempotencyKey, String requestBody) throws Exception {
         String responseBody = mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)

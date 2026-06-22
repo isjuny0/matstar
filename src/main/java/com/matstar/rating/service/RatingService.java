@@ -18,6 +18,7 @@ import com.matstar.restaurant.repository.RestaurantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -71,8 +72,17 @@ public class RatingService {
         RestaurantEntity restaurant = restaurantRepository.findById(request.restaurantId())
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
 
+        if (ratingRepository.existsByProfileIdAndRestaurantId(profileId, restaurant.getId())) {
+            throw new ApiException(GlobalErrorCode.DUPLICATE_RATING);
+        }
+
         RatingEntity rating = new RatingEntity(profile, restaurant, request.score(), normalizedReview, now);
-        RatingEntity savedRating = ratingRepository.save(rating);
+        RatingEntity savedRating;
+        try {
+            savedRating = ratingRepository.save(rating);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ApiException(GlobalErrorCode.DUPLICATE_RATING);
+        }
         RatingResponse response = new RatingResponse(
                 savedRating.getId(),
                 restaurant.getId(),
