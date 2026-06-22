@@ -166,7 +166,6 @@ public class RatingService {
         IdempotencyRecordEntity record = new IdempotencyRecordEntity(
                 new IdempotencyRecordId(profileId, idempotencyKey),
                 requestHash,
-                200,
                 serialize(response),
                 now.plus(IDEMPOTENCY_TTL)
         );
