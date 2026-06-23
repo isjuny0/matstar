@@ -81,7 +81,6 @@ public class RatingService {
 
         String requestHash = hashRequest(profileId, request.restaurantId(), request.score(), normalizedReview);
         Instant now = Instant.now();
-        cleanupExpiredIdempotencyRecords(now);
 
         IdempotencyRecordEntity existingRecord = loadExistingIdempotencyRecord(profileId, idempotencyKey);
         RatingResponse existingResponse = handleExistingRecord(existingRecord, requestHash, now);
@@ -97,10 +96,6 @@ public class RatingService {
         RatingResponse response = createAndSaveRating(targets.profile(), targets.restaurant(), request.score(), normalizedReview, now);
         saveIdempotencyRecord(profileId, idempotencyKey, requestHash, response, now);
         return response;
-    }
-
-    private void cleanupExpiredIdempotencyRecords(Instant now) {
-        idempotencyRecordRepository.deleteByExpiresAtBefore(now);
     }
 
     private String buildLockKey(Long profileId, String idempotencyKey) {

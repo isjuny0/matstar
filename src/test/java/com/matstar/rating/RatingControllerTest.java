@@ -6,6 +6,7 @@ import com.matstar.auth.api.dto.SocialLoginRequest;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.rating.job.IdempotencyRecordCleanupScheduler;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
@@ -53,6 +54,9 @@ class RatingControllerTest {
 
     @Autowired
     private ProfileRepository profileRepository;
+
+    @Autowired
+    private IdempotencyRecordCleanupScheduler idempotencyRecordCleanupScheduler;
 
     @BeforeEach
     void setUp() {
@@ -125,6 +129,10 @@ class RatingControllerTest {
                 """.formatted(restaurant.getId());
 
         postRating(accessToken, "rating-key-expired-cleanup", requestBody);
+
+        assertThat(idempotencyRecordRepository.count()).isEqualTo(2);
+
+        idempotencyRecordCleanupScheduler.cleanupExpiredRecords();
 
         assertThat(idempotencyRecordRepository.count()).isEqualTo(1);
     }
