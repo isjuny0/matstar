@@ -26,6 +26,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -89,6 +91,41 @@ class RatingControllerTest {
                 .isEqualTo(restaurant.getId());
         assertThat(firstResponse.path("content").path("review").isNull()).isTrue();
         assertThat(ratingRepository.count()).isEqualTo(1);
+        assertThat(idempotencyRecordRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void createRatingCleansExpiredIdempotencyRecords() throws Exception {
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-test-1-expired",
+                "만료 정리 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-token-1-expired");
+        Long profileId = profileRepository.findAll().stream()
+                .findFirst()
+                .orElseThrow()
+                .getId();
+        idempotencyRecordRepository.save(new com.matstar.rating.entity.IdempotencyRecordEntity(
+                new com.matstar.rating.entity.IdempotencyRecordId(profileId, "expired-key"),
+                "expired-hash",
+                "{}",
+                Instant.now().minusSeconds(60)
+        ));
+
+        String requestBody = """
+                {
+                  "restaurantId": %d,
+                  "score": 4.5
+                }
+                """.formatted(restaurant.getId());
+
+        postRating(accessToken, "rating-key-expired-cleanup", requestBody);
+
         assertThat(idempotencyRecordRepository.count()).isEqualTo(1);
     }
 
@@ -185,6 +222,19 @@ class RatingControllerTest {
     }
 
     @Test
+    void createRatingRejectsMalformedJson() throws Exception {
+        String accessToken = loginAndGetAccessToken("rating-token-4-json");
+
+        mockMvc.perform(post("/api/ratings")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("Idempotency-Key", "rating-key-json-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"restaurantId\":1,\"score\":4.0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
     void updateRatingAllowsOwnerToEditScoreAndReview() throws Exception {
         RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
@@ -259,6 +309,36 @@ class RatingControllerTest {
                                 """))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void updateRatingRejectsMalformedJson() throws Exception {
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-test-6-json",
+                "수정 JSON 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-token-6-json");
+        String createRequestBody = """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(restaurant.getId());
+
+        JsonNode created = postRating(accessToken, "rating-key-6-json", createRequestBody);
+        Long ratingId = created.path("content").path("id").asLong();
+
+        mockMvc.perform(patch("/api/ratings/{ratingId}", ratingId)
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"score\":5.0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
     @Test

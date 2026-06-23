@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 
 @RestControllerAdvice
@@ -38,6 +39,14 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MissingRequestHeaderException.class)
     public ResponseEntity<ResponseDto<Void>> handleMissingRequestHeaderException(MissingRequestHeaderException ex) {
+        ErrorCode errorCode = GlobalErrorCode.BAD_REQUEST;
+        return ResponseEntity
+                .status(errorCode.getHttpStatus())
+                .body(ResponseDto.ofFailure(errorCode.getErrorCode(), errorCode.getMessage()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ResponseDto<Void>> handleHttpMessageNotReadableException(HttpMessageNotReadableException ex) {
         ErrorCode errorCode = GlobalErrorCode.BAD_REQUEST;
         return ResponseEntity
                 .status(errorCode.getHttpStatus())
