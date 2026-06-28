@@ -5,6 +5,7 @@ import com.matstar.auth.api.dto.SocialLoginRequest;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@DisplayName("인증 컨트롤러")
 class AuthControllerTest {
 
     @Autowired
@@ -43,12 +45,16 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("카카오 로그인 시 프로필과 JWT를 생성한다")
     void loginCreatesProfileAndJwt() throws Exception {
+        // given
         SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "kakao-token-123", null);
 
+        // when
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
+                // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.accessToken").exists())
@@ -60,9 +66,12 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("같은 토큰으로 다시 로그인하면 기존 인증 정보를 재사용한다")
     void loginWithSameTokenReusesIdentity() throws Exception {
+        // given
         SocialLoginRequest request = new SocialLoginRequest(AuthProvider.APPLE, "apple-token-123", "애플유저");
 
+        // when
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
@@ -72,6 +81,7 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
+                // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.createdProfile").value(false));
 
