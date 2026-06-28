@@ -4,9 +4,12 @@ import com.matstar.rating.entity.IdempotencyRecordEntity;
 import com.matstar.rating.entity.IdempotencyRecordId;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.Instant;
 import java.util.Optional;
 
 public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRecordEntity, IdempotencyRecordId> {
 
     Optional<IdempotencyRecordEntity> findByIdUserIdAndIdIdempotencyKey(Long userId, String idempotencyKey);
+
+    long deleteByExpiresAtBefore(Instant expiresAt);
 }

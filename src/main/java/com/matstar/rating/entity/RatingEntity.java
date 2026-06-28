@@ -71,6 +71,11 @@ public class RatingEntity {
         this.visitedAt = visitedAt;
     }
 
+    public void updateFrom(BigDecimal score, String review) {
+        this.score = score;
+        this.review = review;
+    }
+
     @PrePersist
     void prePersist() {
         Instant now = Instant.now();

@@ -95,6 +95,8 @@ CREATE TABLE idempotency_records (
     PRIMARY KEY (user_id, idempotency_key)
 );
 
+CREATE INDEX idx_idempotency_records_expires_at ON idempotency_records (expires_at);
+
 CREATE TABLE analytics_events (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT,

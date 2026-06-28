@@ -5,13 +5,18 @@ import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import com.matstar.rating.api.dto.RatingCreateRequest;
 import com.matstar.rating.api.dto.RatingResponse;
+import com.matstar.rating.api.dto.RatingUpdateRequest;
 import com.matstar.rating.service.RatingService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -36,5 +41,26 @@ public class RatingController {
                 SuccessMessage.CREATE_SUCCESS,
                 ratingService.createRating(authenticatedProfile.profileId(), idempotencyKey, request)
         );
+    }
+
+    @PatchMapping("/{ratingId}")
+    public ResponseDto<RatingResponse> update(
+            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @Positive @PathVariable Long ratingId,
+            @Valid @RequestBody RatingUpdateRequest request
+    ) {
+        return ResponseDto.ofSuccess(
+                SuccessMessage.UPDATE_SUCCESS,
+                ratingService.updateRating(authenticatedProfile.profileId(), ratingId, request)
+        );
+    }
+
+    @DeleteMapping("/{ratingId}")
+    public ResponseDto<Void> delete(
+            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @Positive @PathVariable Long ratingId
+    ) {
+        ratingService.deleteRating(authenticatedProfile.profileId(), ratingId);
+        return ResponseDto.ofSuccess(SuccessMessage.DELETE_SUCCESS);
     }
 }

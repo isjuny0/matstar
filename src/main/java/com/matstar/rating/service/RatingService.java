@@ -8,6 +8,7 @@ import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.api.dto.RatingCreateRequest;
 import com.matstar.rating.api.dto.RatingResponse;
+import com.matstar.rating.api.dto.RatingUpdateRequest;
 import com.matstar.rating.entity.IdempotencyRecordEntity;
 import com.matstar.rating.entity.IdempotencyRecordId;
 import com.matstar.rating.entity.RatingEntity;
@@ -50,6 +51,26 @@ public class RatingService {
     @Transactional
     public RatingResponse createRating(Long profileId, String idempotencyKey, RatingCreateRequest request) {
         return withIdempotencyLock(buildLockKey(profileId, idempotencyKey), () -> createRatingInternal(profileId, idempotencyKey, request));
+    }
+
+    @Transactional
+    public RatingResponse updateRating(Long profileId, Long ratingId, RatingUpdateRequest request) {
+        validateUpdateRequest(profileId, ratingId, request);
+
+        String normalizedReview = normalizeReview(request.review());
+        validateReviewLength(normalizedReview);
+
+        RatingEntity rating = loadOwnedRating(profileId, ratingId);
+        rating.updateFrom(request.score(), normalizedReview);
+        return toResponse(rating);
+    }
+
+    @Transactional
+    public void deleteRating(Long profileId, Long ratingId) {
+        validateDeleteRequest(profileId, ratingId);
+
+        RatingEntity rating = loadOwnedRating(profileId, ratingId);
+        ratingRepository.delete(rating);
     }
 
     private RatingResponse createRatingInternal(Long profileId, String idempotencyKey, RatingCreateRequest request) {
@@ -110,6 +131,28 @@ public class RatingService {
         validateScore(request.score());
     }
 
+    private void validateUpdateRequest(Long profileId, Long ratingId, RatingUpdateRequest request) {
+        if (profileId == null) {
+            throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
+        }
+        if (ratingId == null) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+        if (request == null) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+        validateScore(request.score());
+    }
+
+    private void validateDeleteRequest(Long profileId, Long ratingId) {
+        if (profileId == null) {
+            throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
+        }
+        if (ratingId == null) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+    }
+
     private void validateScore(BigDecimal score) {
         if (score == null
                 || score.compareTo(MIN_SCORE) < 0
@@ -161,6 +204,15 @@ public class RatingService {
         return new RatingTargets(profile, restaurant);
     }
 
+    private RatingEntity loadOwnedRating(Long profileId, Long ratingId) {
+        RatingEntity rating = ratingRepository.findById(ratingId)
+                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+        if (!rating.getProfile().getId().equals(profileId)) {
+            throw new ApiException(GlobalErrorCode.FORBIDDEN);
+        }
+        return rating;
+    }
+
     private RatingResponse createAndSaveRating(
             ProfileEntity profile,
             RestaurantEntity restaurant,
@@ -175,12 +227,16 @@ public class RatingService {
         } catch (DataIntegrityViolationException ex) {
             throw new ApiException(GlobalErrorCode.DUPLICATE_RATING);
         }
+        return toResponse(savedRating);
+    }
+
+    private RatingResponse toResponse(RatingEntity rating) {
         return new RatingResponse(
-                savedRating.getId(),
-                restaurant.getId(),
-                savedRating.getScore(),
-                savedRating.getReview(),
-                savedRating.getVisitedAt()
+                rating.getId(),
+                rating.getRestaurant().getId(),
+                rating.getScore(),
+                rating.getReview(),
+                rating.getVisitedAt()
         );
     }
 
