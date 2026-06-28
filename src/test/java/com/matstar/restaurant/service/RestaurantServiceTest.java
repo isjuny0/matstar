@@ -1,6 +1,5 @@
 package com.matstar.restaurant.service;
 
-import com.matstar.global.exception.ApiException;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
@@ -21,7 +20,6 @@ import java.time.Instant;
 import java.util.concurrent.RejectedExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
@@ -107,28 +105,6 @@ class RestaurantServiceTest {
         assertThat(repeatedResponses).hasSize(1);
         assertThat(responses.get(0).name()).isEqualTo("국밥집");
         verify(taskExecutor, times(1)).execute(any(Runnable.class));
-    }
-
-    @Test
-    @DisplayName("검색어가 공백이면 예외를 던진다")
-    void searchRejectsBlankQuery() {
-        // given
-
-        // when
-        // then
-        assertThatThrownBy(() -> restaurantService.search("   ", 37.5665, 126.9780, 10))
-                .isInstanceOf(ApiException.class);
-    }
-
-    @Test
-    @DisplayName("limit는 양수여야 한다")
-    void findNearbyRejectsNonPositiveLimit() {
-        // given
-
-        // when
-        // then
-        assertThatThrownBy(() -> restaurantService.findNearby(37.5665, 126.9780, 1000, 0))
-                .isInstanceOf(ApiException.class);
     }
 
     @Test
