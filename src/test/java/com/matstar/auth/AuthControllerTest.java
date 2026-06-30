@@ -5,17 +5,22 @@ import com.matstar.auth.api.dto.SocialLoginRequest;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.auth.config.LocalKakaoTokenVerifier;
+import com.matstar.global.exception.ApiException;
+import com.matstar.global.exception.GlobalErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -37,6 +42,9 @@ class AuthControllerTest {
 
     @Autowired
     private AuthIdentityRepository authIdentityRepository;
+
+    @SpyBean
+    private LocalKakaoTokenVerifier localKakaoTokenVerifier;
 
     @BeforeEach
     void setUp() {
@@ -88,5 +96,75 @@ class AuthControllerTest {
         assertThat(profileRepository.findAll().get(0).getNickname()).isEqualTo("애플유저");
         assertThat(profileRepository.count()).isEqualTo(1);
         assertThat(authIdentityRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("provider가 없으면 요청을 거부한다")
+    void loginRejectsMissingProvider() throws Exception {
+        // given
+        String requestBody = """
+                {
+                  "externalToken": "kakao-token-123",
+                  "nickname": null
+                }
+                """;
+
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("externalToken이 없으면 요청을 거부한다")
+    void loginRejectsMissingExternalToken() throws Exception {
+        // given
+        String requestBody = """
+                {
+                  "provider": "KAKAO",
+                  "nickname": null
+                }
+                """;
+
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("잘못된 JSON 바디는 요청을 거부한다")
+    void loginRejectsMalformedJson() throws Exception {
+        // given
+
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"KAKAO\""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("잘못된 외부 토큰은 거부한다")
+    void loginRejectsInvalidExternalToken() throws Exception {
+        // given
+        doThrow(new ApiException(GlobalErrorCode.UNAUTHORIZED))
+                .when(localKakaoTokenVerifier)
+                .verify("invalid-token");
+
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "invalid-token", null);
+
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                // then
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 }
