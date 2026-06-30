@@ -477,6 +477,41 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
+    @Test
+    @DisplayName("존재하지 않는 평점은 수정할 수 없다")
+    void updateRatingRejectsMissingRating() throws Exception {
+        // given
+        String accessToken = loginAndGetAccessToken("rating-token-10-update");
+
+        // when
+        mockMvc.perform(patch("/api/ratings/{ratingId}", 999L)
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "score": 4.0,
+                                  "review": "없음"
+                                }
+                                """))
+                // then
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 평점은 삭제할 수 없다")
+    void deleteRatingRejectsMissingRating() throws Exception {
+        // given
+        String accessToken = loginAndGetAccessToken("rating-token-11-delete");
+
+        // when
+        mockMvc.perform(delete("/api/ratings/{ratingId}", 999L)
+                        .header("Authorization", "Bearer " + accessToken))
+                // then
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
     private JsonNode postRating(String accessToken, String idempotencyKey, String requestBody) throws Exception {
         String responseBody = mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)
