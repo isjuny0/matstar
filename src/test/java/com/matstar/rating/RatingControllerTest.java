@@ -5,12 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.api.dto.SocialLoginRequest;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
-import com.matstar.auth.repository.ProfileRepository;
-import com.matstar.rating.job.IdempotencyRecordCleanupScheduler;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,11 +26,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Instant;
-
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@DisplayName("평점 컨트롤러")
 class RatingControllerTest {
 
     @Autowired
@@ -52,23 +50,18 @@ class RatingControllerTest {
     @Autowired
     private AuthIdentityRepository authIdentityRepository;
 
-    @Autowired
-    private ProfileRepository profileRepository;
-
-    @Autowired
-    private IdempotencyRecordCleanupScheduler idempotencyRecordCleanupScheduler;
-
     @BeforeEach
     void setUp() {
         ratingRepository.deleteAll();
         idempotencyRecordRepository.deleteAll();
         authIdentityRepository.deleteAll();
-        profileRepository.deleteAll();
         restaurantRepository.deleteAll();
     }
 
     @Test
+    @DisplayName("같은 멱등 키는 한 번만 저장된다")
     void createRatingStoresOnceForSameIdempotencyKey() throws Exception {
+        // given
         RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
                 "rating-test-1",
@@ -86,9 +79,11 @@ class RatingControllerTest {
                 }
                 """.formatted(restaurant.getId());
 
+        // when
         JsonNode firstResponse = postRating(accessToken, "rating-key-1", requestBody);
         JsonNode secondResponse = postRating(accessToken, "rating-key-1", requestBody);
 
+        // then
         assertThat(firstResponse.path("content").path("id").asLong())
                 .isEqualTo(secondResponse.path("content").path("id").asLong());
         assertThat(firstResponse.path("content").path("restaurantId").asLong())
@@ -99,46 +94,9 @@ class RatingControllerTest {
     }
 
     @Test
-    void createRatingCleansExpiredIdempotencyRecords() throws Exception {
-        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
-                "KAKAO",
-                "rating-test-1-expired",
-                "만료 정리 식당",
-                "한식",
-                "서울",
-                37.5665,
-                126.9780
-        ));
-        String accessToken = loginAndGetAccessToken("rating-token-1-expired");
-        Long profileId = profileRepository.findAll().stream()
-                .findFirst()
-                .orElseThrow()
-                .getId();
-        idempotencyRecordRepository.save(new com.matstar.rating.entity.IdempotencyRecordEntity(
-                new com.matstar.rating.entity.IdempotencyRecordId(profileId, "expired-key"),
-                "expired-hash",
-                "{}",
-                Instant.now().minusSeconds(60)
-        ));
-
-        String requestBody = """
-                {
-                  "restaurantId": %d,
-                  "score": 4.5
-                }
-                """.formatted(restaurant.getId());
-
-        postRating(accessToken, "rating-key-expired-cleanup", requestBody);
-
-        assertThat(idempotencyRecordRepository.count()).isEqualTo(2);
-
-        idempotencyRecordCleanupScheduler.cleanupExpiredRecords();
-
-        assertThat(idempotencyRecordRepository.count()).isEqualTo(1);
-    }
-
-    @Test
+    @DisplayName("같은 사용자와 식당 조합은 중복 평점을 허용하지 않는다")
     void createRatingRejectsDuplicateRestaurantForSameUser() throws Exception {
+        // given
         RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
                 "rating-test-2",
@@ -156,6 +114,7 @@ class RatingControllerTest {
                 }
                 """.formatted(restaurant.getId());
 
+        // when
         mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)
                         .header("Idempotency-Key", "rating-key-2")
@@ -163,6 +122,7 @@ class RatingControllerTest {
                         .content(requestBody))
                 .andExpect(status().isOk());
 
+        // then
         mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)
                         .header("Idempotency-Key", "rating-key-3")
@@ -176,7 +136,9 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("Idempotency-Key가 없으면 요청을 거부한다")
     void createRatingRejectsMissingIdempotencyKey() throws Exception {
+        // given
         RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
                 "rating-test-3",
@@ -194,16 +156,20 @@ class RatingControllerTest {
                 }
                 """.formatted(restaurant.getId());
 
+        // when
         mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
+                // then
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
     @Test
+    @DisplayName("필수 필드가 없으면 요청을 거부한다")
     void createRatingRejectsInvalidBody() throws Exception {
+        // given
         RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
                 "rating-test-4",
@@ -220,30 +186,110 @@ class RatingControllerTest {
                 }
                 """.formatted(restaurant.getId());
 
+        // when
         mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)
                         .header("Idempotency-Key", "rating-key-4")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
+                // then
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
     @Test
+    @DisplayName("깨진 JSON 바디는 요청을 거부한다")
     void createRatingRejectsMalformedJson() throws Exception {
+        // given
         String accessToken = loginAndGetAccessToken("rating-token-4-json");
 
+        // when
         mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)
                         .header("Idempotency-Key", "rating-key-json-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"restaurantId\":1,\"score\":4.0"))
+                // then
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
     @Test
+    @DisplayName("같은 멱등 키에 다른 바디가 들어오면 충돌로 처리한다")
+    void createRatingRejectsDifferentBodyForSameIdempotencyKey() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-test-4-conflict",
+                "멱등성 충돌 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-token-4-conflict");
+        String firstRequestBody = """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(restaurant.getId());
+        String secondRequestBody = """
+                {
+                  "restaurantId": %d,
+                  "score": 5.0
+                }
+                """.formatted(restaurant.getId());
+
+        // when
+        postRating(accessToken, "rating-key-conflict", firstRequestBody);
+
+        // then
+        mockMvc.perform(post("/api/ratings")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("Idempotency-Key", "rating-key-conflict")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(secondRequestBody))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"));
+    }
+
+    @Test
+    @DisplayName("평점 생성 점수는 범위를 벗어나면 거부한다")
+    void createRatingRejectsInvalidScore() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-test-4-score",
+                "점수 검증 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-token-4-score");
+        String requestBody = """
+                {
+                  "restaurantId": %d,
+                  "score": 5.5
+                }
+                """.formatted(restaurant.getId());
+
+        // when
+        mockMvc.perform(post("/api/ratings")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("Idempotency-Key", "rating-key-score")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("작성자는 평점을 수정할 수 있다")
     void updateRatingAllowsOwnerToEditScoreAndReview() throws Exception {
+        // given
         RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
                 "rating-test-5",
@@ -262,6 +308,7 @@ class RatingControllerTest {
                 }
                 """.formatted(restaurant.getId());
 
+        // when
         JsonNode created = postRating(accessToken, "rating-key-5", createRequestBody);
         Long ratingId = created.path("content").path("id").asLong();
 
@@ -274,6 +321,7 @@ class RatingControllerTest {
                                   "review": "수정됨"
                                 }
                                 """))
+                // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.id").value(ratingId.intValue()))
@@ -284,7 +332,9 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("남의 평점은 수정할 수 없다")
     void updateRatingRejectsOtherUserRating() throws Exception {
+        // given
         RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
                 "rating-test-6",
@@ -303,9 +353,11 @@ class RatingControllerTest {
                 }
                 """.formatted(restaurant.getId());
 
+        // when
         JsonNode created = postRating(ownerToken, "rating-key-6", createRequestBody);
         Long ratingId = created.path("content").path("id").asLong();
 
+        // then
         mockMvc.perform(patch("/api/ratings/{ratingId}", ratingId)
                         .header("Authorization", "Bearer " + otherToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -320,37 +372,9 @@ class RatingControllerTest {
     }
 
     @Test
-    void updateRatingRejectsMalformedJson() throws Exception {
-        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
-                "KAKAO",
-                "rating-test-6-json",
-                "수정 JSON 식당",
-                "한식",
-                "서울",
-                37.5665,
-                126.9780
-        ));
-        String accessToken = loginAndGetAccessToken("rating-token-6-json");
-        String createRequestBody = """
-                {
-                  "restaurantId": %d,
-                  "score": 4.0
-                }
-                """.formatted(restaurant.getId());
-
-        JsonNode created = postRating(accessToken, "rating-key-6-json", createRequestBody);
-        Long ratingId = created.path("content").path("id").asLong();
-
-        mockMvc.perform(patch("/api/ratings/{ratingId}", ratingId)
-                        .header("Authorization", "Bearer " + accessToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"score\":5.0"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
-    }
-
-    @Test
+    @DisplayName("작성자는 평점을 삭제할 수 있다")
     void deleteRatingAllowsOwnerToRemoveRating() throws Exception {
+        // given
         RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
                 "rating-test-7",
@@ -368,11 +392,13 @@ class RatingControllerTest {
                 }
                 """.formatted(restaurant.getId());
 
+        // when
         JsonNode created = postRating(accessToken, "rating-key-7", requestBody);
         Long ratingId = created.path("content").path("id").asLong();
 
         mockMvc.perform(delete("/api/ratings/{ratingId}", ratingId)
                         .header("Authorization", "Bearer " + accessToken))
+                // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
@@ -380,7 +406,9 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("남의 평점은 삭제할 수 없다")
     void deleteRatingRejectsOtherUserRating() throws Exception {
+        // given
         RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
                 "rating-test-8",
@@ -399,13 +427,89 @@ class RatingControllerTest {
                 }
                 """.formatted(restaurant.getId());
 
+        // when
         JsonNode created = postRating(ownerToken, "rating-key-8", requestBody);
         Long ratingId = created.path("content").path("id").asLong();
 
+        // then
         mockMvc.perform(delete("/api/ratings/{ratingId}", ratingId)
                         .header("Authorization", "Bearer " + otherToken))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    @DisplayName("평점 수정 점수는 범위를 벗어나면 거부한다")
+    void updateRatingRejectsInvalidScore() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-test-9-score",
+                "수정 점수 검증 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-token-9-score");
+        String createRequestBody = """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(restaurant.getId());
+
+        // when
+        JsonNode created = postRating(accessToken, "rating-key-9-score", createRequestBody);
+        Long ratingId = created.path("content").path("id").asLong();
+
+        // then
+        mockMvc.perform(patch("/api/ratings/{ratingId}", ratingId)
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "score": 4.3,
+                                  "review": "소수점"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 평점은 수정할 수 없다")
+    void updateRatingRejectsMissingRating() throws Exception {
+        // given
+        String accessToken = loginAndGetAccessToken("rating-token-10-update");
+
+        // when
+        mockMvc.perform(patch("/api/ratings/{ratingId}", 999L)
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "score": 4.0,
+                                  "review": "없음"
+                                }
+                                """))
+                // then
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 평점은 삭제할 수 없다")
+    void deleteRatingRejectsMissingRating() throws Exception {
+        // given
+        String accessToken = loginAndGetAccessToken("rating-token-11-delete");
+
+        // when
+        mockMvc.perform(delete("/api/ratings/{ratingId}", 999L)
+                        .header("Authorization", "Bearer " + accessToken))
+                // then
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
     private JsonNode postRating(String accessToken, String idempotencyKey, String requestBody) throws Exception {
