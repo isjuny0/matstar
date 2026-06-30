@@ -132,6 +132,29 @@ class RestaurantServiceTest {
     }
 
     @Test
+    @DisplayName("최신 데이터면 검색 시 갱신을 예약하지 않는다")
+    void searchDoesNotScheduleRefreshWhenDataIsFresh() {
+        // given
+        restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "fresh-2",
+                "최신 국밥집",
+                "한식",
+                "부산",
+                35.1796,
+                129.0756
+        ));
+
+        // when
+        var responses = restaurantService.search("국밥", 35.1796, 129.0756, 10);
+
+        // then
+        assertThat(responses).hasSize(1);
+        assertThat(responses.get(0).name()).isEqualTo("최신 국밥집");
+        verify(taskExecutor, never()).execute(any(Runnable.class));
+    }
+
+    @Test
     @DisplayName("실행 거절이 나면 다음 요청에서 다시 갱신을 시도한다")
     void schedulesRefreshAgainWhenExecutorRejectsFirstAttempt() {
         // given
