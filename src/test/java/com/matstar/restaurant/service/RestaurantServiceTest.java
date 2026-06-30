@@ -22,6 +22,7 @@ import java.util.concurrent.RejectedExecutionException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -79,6 +80,29 @@ class RestaurantServiceTest {
         assertThat(repeatedResponses).hasSize(1);
         assertThat(responses.get(0).name()).isEqualTo("오래된 식당");
         verify(taskExecutor, times(1)).execute(any(Runnable.class));
+    }
+
+    @Test
+    @DisplayName("최신 데이터면 주변 조회 시 갱신을 예약하지 않는다")
+    void findNearbyDoesNotScheduleRefreshWhenDataIsFresh() {
+        // given
+        restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "fresh-1",
+                "최신 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+
+        // when
+        var responses = restaurantService.findNearby(37.5665, 126.9780, 1200, 10);
+
+        // then
+        assertThat(responses).hasSize(1);
+        assertThat(responses.get(0).name()).isEqualTo("최신 식당");
+        verify(taskExecutor, never()).execute(any(Runnable.class));
     }
 
     @Test
