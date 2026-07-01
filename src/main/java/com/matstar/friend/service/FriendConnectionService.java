@@ -10,6 +10,7 @@ import com.matstar.friend.repository.InviteLinkRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,7 +52,7 @@ public class FriendConnectionService {
 
     @Transactional
     public void acceptInviteLink(Long accepterProfileId, String token) {
-        ProfileEntity accepterProfile = loadProfile(accepterProfileId);
+        ProfileEntity accepterProfile = loadProfileForUpdate(accepterProfileId);
         InviteLinkEntity inviteLink = inviteLinkRepository.findByTokenForUpdate(token)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
 
@@ -59,6 +60,8 @@ public class FriendConnectionService {
         if (inviterProfileId.equals(accepterProfile.getId())) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
+
+        lockFriendPair(inviterProfileId, accepterProfile.getId());
 
         if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
             return;
@@ -69,9 +72,16 @@ public class FriendConnectionService {
             throw new ApiException(GlobalErrorCode.INVITE_LINK_GONE);
         }
 
-        followRepository.save(new FollowEntity(inviterProfileId, accepterProfileId, now));
-        followRepository.save(new FollowEntity(accepterProfileId, inviterProfileId, now));
-        inviteLink.incrementUseCount();
+        try {
+            followRepository.save(new FollowEntity(inviterProfileId, accepterProfileId, now));
+            followRepository.save(new FollowEntity(accepterProfileId, inviterProfileId, now));
+            inviteLink.incrementUseCount();
+        } catch (DataIntegrityViolationException ex) {
+            if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
+                return;
+            }
+            throw new ApiException(GlobalErrorCode.CONFLICT);
+        }
     }
 
     @Transactional
@@ -89,6 +99,20 @@ public class FriendConnectionService {
     private ProfileEntity loadProfile(Long profileId) {
         return profileRepository.findById(profileId)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+    }
+
+    private ProfileEntity loadProfileForUpdate(Long profileId) {
+        return profileRepository.findByIdForUpdate(profileId)
+                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+    }
+
+    private void lockFriendPair(Long firstProfileId, Long secondProfileId) {
+        Long lowerProfileId = Math.min(firstProfileId, secondProfileId);
+        Long higherProfileId = Math.max(firstProfileId, secondProfileId);
+        loadProfileForUpdate(lowerProfileId);
+        if (!lowerProfileId.equals(higherProfileId)) {
+            loadProfileForUpdate(higherProfileId);
+        }
     }
 
     private String generateUniqueToken() {

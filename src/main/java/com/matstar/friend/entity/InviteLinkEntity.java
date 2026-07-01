@@ -34,9 +34,6 @@ public class InviteLinkEntity {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
-    @Column(name = "revoked_at")
-    private Instant revokedAt;
-
     @Column(name = "use_count", nullable = false)
     private int useCount;
 
@@ -67,10 +64,6 @@ public class InviteLinkEntity {
         }
     }
 
-    public boolean isRevoked() {
-        return revokedAt != null;
-    }
-
     public boolean isExpired(Instant now) {
         return !now.isBefore(expiresAt);
     }
@@ -80,14 +73,10 @@ public class InviteLinkEntity {
     }
 
     public boolean isUsable(Instant now) {
-        return !isRevoked() && !isExpired(now) && !isExhausted();
+        return !isExpired(now) && !isExhausted();
     }
 
     public void incrementUseCount() {
         this.useCount++;
-    }
-
-    public void revoke() {
-        this.revokedAt = Instant.now();
     }
 }
