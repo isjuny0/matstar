@@ -1,0 +1,121 @@
+package com.matstar.friend;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matstar.auth.api.dto.SocialLoginRequest;
+import com.matstar.auth.domain.AuthProvider;
+import com.matstar.auth.repository.AuthIdentityRepository;
+import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.friend.repository.FollowRepository;
+import com.matstar.friend.repository.InviteLinkRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DisplayName("친구 컨트롤러")
+class FriendControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private ProfileRepository profileRepository;
+
+    @Autowired
+    private AuthIdentityRepository authIdentityRepository;
+
+    @Autowired
+    private InviteLinkRepository inviteLinkRepository;
+
+    @Autowired
+    private FollowRepository followRepository;
+
+    @BeforeEach
+    void setUp() {
+        followRepository.deleteAll();
+        inviteLinkRepository.deleteAll();
+        authIdentityRepository.deleteAll();
+        profileRepository.deleteAll();
+    }
+
+    @Test
+    @DisplayName("친구 관계를 해제하면 양방향 관계가 함께 삭제된다")
+    void deleteFriendRelationDeletesBidirectionalRows() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("friend-owner-token");
+        String token = createInviteToken(inviter.accessToken());
+        AuthSession accepter = loginAndGetSession("friend-accepter-token");
+
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                .andExpect(status().isOk());
+
+        // when
+        mockMvc.perform(delete("/api/follows/{friendProfileId}", accepter.profileId())
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(followRepository.count()).isEqualTo(0);
+    }
+
+    private String createInviteToken(String accessToken) throws Exception {
+        String responseBody = mockMvc.perform(post("/api/invites")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        return objectMapper.readTree(responseBody)
+                .path("content")
+                .path("token")
+                .asText();
+    }
+
+    private AuthSession loginAndGetSession(String externalToken) throws Exception {
+        String requestBody = """
+                {
+                  "provider": "KAKAO",
+                  "externalToken": "%s",
+                  "nickname": null
+                }
+                """.formatted(externalToken);
+
+        String responseBody = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode content = objectMapper.readTree(responseBody).path("content");
+        return new AuthSession(
+                content.path("profile").path("id").asLong(),
+                content.path("accessToken").asText()
+        );
+    }
+
+    private record AuthSession(Long profileId, String accessToken) {
+    }
+}
