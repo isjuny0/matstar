@@ -153,6 +153,55 @@ class InviteControllerTest {
                 .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVITE_LINK_GONE.getErrorCode()));
     }
 
+    @Test
+    @DisplayName("초대 링크 생성자는 자신의 링크를 수락할 수 없다")
+    void inviterCannotAcceptOwnInviteLink() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-owner-token");
+        String token = createInviteToken(inviter.accessToken());
+
+        // when
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.BAD_REQUEST.getErrorCode()));
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 초대 토큰은 거부된다")
+    void acceptMissingInviteLink() throws Exception {
+        // given
+        AuthSession accepter = loginAndGetSession("invite-friend-token");
+
+        // when
+        mockMvc.perform(post("/api/invites/{token}/accept", "missing-token")
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                // then
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.NOT_FOUND.getErrorCode()));
+    }
+
+    @Test
+    @DisplayName("초대 링크는 최대 사용 횟수를 초과하면 거부된다")
+    void acceptInviteLinkRejectsWhenMaxUsesExceeded() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-owner-token");
+        String token = createInviteToken(inviter.accessToken());
+        jdbcTemplate.update(
+                "update invite_links set use_count = max_uses where token = ?",
+                token
+        );
+        AuthSession accepter = loginAndGetSession("invite-friend-token");
+
+        // when
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                // then
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVITE_LINK_GONE.getErrorCode()));
+    }
+
     private String createInviteToken(String accessToken) throws Exception {
         String responseBody = mockMvc.perform(post("/api/invites")
                         .header("Authorization", "Bearer " + accessToken))

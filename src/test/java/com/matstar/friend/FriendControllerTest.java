@@ -76,6 +76,25 @@ class FriendControllerTest {
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
         assertThat(followRepository.count()).isEqualTo(0);
+        assertThat(followRepository.existsByUserIdAndFriendUserId(inviter.profileId(), accepter.profileId())).isFalse();
+        assertThat(followRepository.existsByUserIdAndFriendUserId(accepter.profileId(), inviter.profileId())).isFalse();
+    }
+
+    @Test
+    @DisplayName("친구 관계가 없어도 삭제는 성공한다")
+    void deleteFriendRelationIsIdempotent() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("friend-owner-token");
+        AuthSession accepter = loginAndGetSession("friend-accepter-token");
+
+        // when
+        mockMvc.perform(delete("/api/follows/{friendProfileId}", accepter.profileId())
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(followRepository.count()).isEqualTo(0);
     }
 
     private String createInviteToken(String accessToken) throws Exception {
