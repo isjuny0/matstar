@@ -15,10 +15,9 @@ import com.matstar.rating.entity.IdempotencyRecordId;
 import com.matstar.rating.entity.RatingEntity;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
+import com.matstar.friend.entity.FollowEntity;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
-import com.matstar.friend.entity.FollowEntity;
-import com.matstar.friend.repository.FollowRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,8 +30,6 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.HexFormat;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
@@ -51,7 +48,6 @@ public class RatingService {
     private final RestaurantRepository restaurantRepository;
     private final RatingRepository ratingRepository;
     private final IdempotencyRecordRepository idempotencyRecordRepository;
-    private final FollowRepository followRepository;
     private final ObjectMapper objectMapper;
     private final ConcurrentHashMap<String, ReentrantLock> idempotencyLocks = new ConcurrentHashMap<>();
 
@@ -92,9 +88,7 @@ public class RatingService {
     public List<RatingListResponse> getRestaurantRatings(Long profileId, Long restaurantId) {
         loadProfile(profileId);
         loadRestaurant(restaurantId);
-        Set<Long> friendIds = loadAcceptedFriendIds(profileId);
-        return ratingRepository.findAllByRestaurantIdOrderByVisitedAtDescIdDesc(restaurantId).stream()
-                .filter(rating -> isVisibleTo(profileId, friendIds, rating))
+        return ratingRepository.findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(profileId, restaurantId, FollowEntity.ACCEPTED).stream()
                 .map(this::toRatingListResponse)
                 .toList();
     }
@@ -238,17 +232,6 @@ public class RatingService {
     private RestaurantEntity loadRestaurant(Long restaurantId) {
         return restaurantRepository.findById(restaurantId)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
-    }
-
-    private Set<Long> loadAcceptedFriendIds(Long profileId) {
-        return followRepository.findAllByUserIdAndStatus(profileId, FollowEntity.ACCEPTED).stream()
-                .map(FollowEntity::getFriendUserId)
-                .collect(Collectors.toSet());
-    }
-
-    private boolean isVisibleTo(Long profileId, Set<Long> friendIds, RatingEntity rating) {
-        Long authorId = rating.getProfile().getId();
-        return profileId.equals(authorId) || friendIds.contains(authorId);
     }
 
     private RatingEntity loadOwnedRating(Long profileId, Long ratingId) {

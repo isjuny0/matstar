@@ -27,7 +27,21 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             join fetch rating.profile
             join fetch rating.restaurant
             where rating.restaurant.id = :restaurantId
+            and (
+                rating.profile.id = :profileId
+                or exists (
+                    select 1
+                    from FollowEntity follow
+                    where follow.userId = :profileId
+                      and follow.friendUserId = rating.profile.id
+                      and follow.status = :acceptedStatus
+                )
+            )
             order by rating.visitedAt desc, rating.id desc
             """)
-    List<RatingEntity> findAllByRestaurantIdOrderByVisitedAtDescIdDesc(@Param("restaurantId") Long restaurantId);
+    List<RatingEntity> findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(
+            @Param("profileId") Long profileId,
+            @Param("restaurantId") Long restaurantId,
+            @Param("acceptedStatus") String acceptedStatus
+    );
 }
