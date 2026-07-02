@@ -4,6 +4,7 @@ import com.matstar.auth.domain.AuthenticatedProfile;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import com.matstar.rating.api.dto.RatingCreateRequest;
+import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RatingResponse;
 import com.matstar.rating.api.dto.RatingUpdateRequest;
 import com.matstar.rating.service.RatingService;
@@ -15,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/ratings")
 @Validated
@@ -30,6 +34,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class RatingController {
 
     private final RatingService ratingService;
+
+    @GetMapping("/me")
+    public ResponseDto<List<RatingListResponse>> myRatings(
+            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile
+    ) {
+        return ResponseDto.ofSuccess(
+                SuccessMessage.OPERATION_SUCCESS,
+                ratingService.getMyRatings(authenticatedProfile.profileId())
+        );
+    }
 
     @PostMapping
     public ResponseDto<RatingResponse> create(

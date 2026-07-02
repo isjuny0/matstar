@@ -7,6 +7,7 @@ import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.api.dto.RatingCreateRequest;
+import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RatingResponse;
 import com.matstar.rating.api.dto.RatingUpdateRequest;
 import com.matstar.rating.entity.IdempotencyRecordEntity;
@@ -27,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.HexFormat;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
@@ -71,6 +73,23 @@ public class RatingService {
 
         RatingEntity rating = loadOwnedRating(profileId, ratingId);
         ratingRepository.delete(rating);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RatingListResponse> getMyRatings(Long profileId) {
+        loadProfile(profileId);
+        return ratingRepository.findAllByProfileIdOrderByVisitedAtDescIdDesc(profileId).stream()
+                .map(this::toRatingListResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RatingListResponse> getRestaurantRatings(Long profileId, Long restaurantId) {
+        loadProfile(profileId);
+        loadRestaurant(restaurantId);
+        return ratingRepository.findAllByRestaurantIdOrderByVisitedAtDescIdDesc(restaurantId).stream()
+                .map(this::toRatingListResponse)
+                .toList();
     }
 
     private RatingResponse createRatingInternal(Long profileId, String idempotencyKey, RatingCreateRequest request) {
@@ -204,6 +223,16 @@ public class RatingService {
         return new RatingTargets(profile, restaurant);
     }
 
+    private ProfileEntity loadProfile(Long profileId) {
+        return profileRepository.findById(profileId)
+                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+    }
+
+    private RestaurantEntity loadRestaurant(Long restaurantId) {
+        return restaurantRepository.findById(restaurantId)
+                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+    }
+
     private RatingEntity loadOwnedRating(Long profileId, Long ratingId) {
         RatingEntity rating = ratingRepository.findById(ratingId)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
@@ -233,6 +262,18 @@ public class RatingService {
     private RatingResponse toResponse(RatingEntity rating) {
         return new RatingResponse(
                 rating.getId(),
+                rating.getRestaurant().getId(),
+                rating.getScore(),
+                rating.getReview(),
+                rating.getVisitedAt()
+        );
+    }
+
+    private RatingListResponse toRatingListResponse(RatingEntity rating) {
+        return new RatingListResponse(
+                rating.getId(),
+                rating.getProfile().getId(),
+                rating.getProfile().getNickname(),
                 rating.getRestaurant().getId(),
                 rating.getScore(),
                 rating.getReview(),
