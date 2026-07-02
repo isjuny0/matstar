@@ -52,7 +52,7 @@ public class FriendConnectionService {
 
     @Transactional
     public void acceptInviteLink(Long accepterProfileId, String token) {
-        ProfileEntity accepterProfile = loadProfileForUpdate(accepterProfileId);
+        ProfileEntity accepterProfile = loadProfile(accepterProfileId);
         InviteLinkEntity inviteLink = inviteLinkRepository.findByTokenForUpdate(token)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
 
