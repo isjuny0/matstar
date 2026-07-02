@@ -22,6 +22,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -110,8 +115,8 @@ class InviteControllerTest {
     }
 
     @Test
-    @DisplayName("같은 사용자가 같은 초대 링크를 다시 수락하면 멱등하게 처리된다")
-    void acceptInviteLinkIsIdempotentForSameUser() throws Exception {
+    @DisplayName("이미 연결된 상태에서 같은 초대 링크를 다시 수락해도 성공한다")
+    void acceptInviteLinkReturnsSuccessWhenAlreadyConnected() throws Exception {
         // given
         AuthSession inviter = loginAndGetSession("invite-owner-token");
         String token = createInviteToken(inviter.accessToken());
@@ -130,6 +135,52 @@ class InviteControllerTest {
 
         assertThat(followRepository.count()).isEqualTo(2);
         assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("서로 다른 초대 링크를 동시에 수락해도 데드락 없이 성공한다")
+    void acceptDifferentInviteLinksConcurrently() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-owner-token");
+        AuthSession accepter = loginAndGetSession("invite-friend-token");
+        String forwardToken = createInviteToken(inviter.accessToken());
+        String reverseToken = createInviteToken(accepter.accessToken());
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch startGate = new CountDownLatch(1);
+
+        try {
+            Future<Void> forward = executor.submit(() -> {
+                startGate.await(5, TimeUnit.SECONDS);
+                mockMvc.perform(post("/api/invites/{token}/accept", forwardToken)
+                                .header("Authorization", "Bearer " + accepter.accessToken()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value("SUCCESS"));
+                return null;
+            });
+
+            Future<Void> reverse = executor.submit(() -> {
+                startGate.await(5, TimeUnit.SECONDS);
+                mockMvc.perform(post("/api/invites/{token}/accept", reverseToken)
+                                .header("Authorization", "Bearer " + inviter.accessToken()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value("SUCCESS"));
+                return null;
+            });
+
+            startGate.countDown();
+            forward.get(5, TimeUnit.SECONDS);
+            reverse.get(5, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(followRepository.existsByUserIdAndFriendUserId(inviter.profileId(), accepter.profileId())).isTrue();
+        assertThat(followRepository.existsByUserIdAndFriendUserId(accepter.profileId(), inviter.profileId())).isTrue();
+        assertThat(
+                inviteLinkRepository.findByToken(forwardToken).orElseThrow().getUseCount()
+                        + inviteLinkRepository.findByToken(reverseToken).orElseThrow().getUseCount()
+        ).isEqualTo(1);
     }
 
     @Test
