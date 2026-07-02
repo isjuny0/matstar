@@ -68,8 +68,11 @@ public class FriendConnectionService {
         }
 
         Instant now = Instant.now();
-        if (!inviteLink.isUsable(now)) {
-            throw new ApiException(GlobalErrorCode.INVITE_LINK_GONE);
+        if (inviteLink.isExpired(now)) {
+            throw new ApiException(GlobalErrorCode.INVITE_LINK_EXPIRED);
+        }
+        if (inviteLink.isExhausted()) {
+            throw new ApiException(GlobalErrorCode.INVITE_LINK_EXHAUSTED);
         }
 
         try {

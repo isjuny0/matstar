@@ -150,7 +150,7 @@ class InviteControllerTest {
                         .header("Authorization", "Bearer " + accepter.accessToken()))
                 // then
                 .andExpect(status().isGone())
-                .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVITE_LINK_GONE.getErrorCode()));
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVITE_LINK_EXPIRED.getErrorCode()));
     }
 
     @Test
@@ -199,7 +199,7 @@ class InviteControllerTest {
                         .header("Authorization", "Bearer " + accepter.accessToken()))
                 // then
                 .andExpect(status().isGone())
-                .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVITE_LINK_GONE.getErrorCode()));
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVITE_LINK_EXHAUSTED.getErrorCode()));
     }
 
     private String createInviteToken(String accessToken) throws Exception {
