@@ -12,8 +12,9 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     boolean existsByProfileIdAndRestaurantId(Long profileId, Long restaurantId);
 
     @Query("""
-            select rating
+            select distinct rating
             from RatingEntity rating
+            join fetch rating.profile
             join fetch rating.restaurant
             where rating.profile.id = :profileId
             order by rating.visitedAt desc, rating.id desc
@@ -21,9 +22,10 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     List<RatingEntity> findAllByProfileIdOrderByVisitedAtDescIdDesc(@Param("profileId") Long profileId);
 
     @Query("""
-            select rating
+            select distinct rating
             from RatingEntity rating
             join fetch rating.profile
+            join fetch rating.restaurant
             where rating.restaurant.id = :restaurantId
             order by rating.visitedAt desc, rating.id desc
             """)
