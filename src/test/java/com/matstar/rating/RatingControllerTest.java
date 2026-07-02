@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.api.dto.SocialLoginRequest;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
+import com.matstar.friend.entity.FollowEntity;
+import com.matstar.friend.repository.FollowRepository;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
@@ -26,6 +28,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -51,10 +55,14 @@ class RatingControllerTest {
     @Autowired
     private AuthIdentityRepository authIdentityRepository;
 
+    @Autowired
+    private FollowRepository followRepository;
+
     @BeforeEach
     void setUp() {
         ratingRepository.deleteAll();
         idempotencyRecordRepository.deleteAll();
+        followRepository.deleteAll();
         authIdentityRepository.deleteAll();
         restaurantRepository.deleteAll();
     }
@@ -593,33 +601,43 @@ class RatingControllerTest {
                 37.5665,
                 126.9780
         ));
-        AuthSession firstUser = loginAndGetSession("rating-list-user-1");
-        AuthSession secondUser = loginAndGetSession("rating-list-user-2");
+        AuthSession owner = loginAndGetSession("rating-list-user-1");
+        AuthSession friend = loginAndGetSession("rating-list-user-2");
+        AuthSession stranger = loginAndGetSession("rating-list-user-3");
 
-        postRating(firstUser.accessToken(), "rating-list-restaurant-key-1", """
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+
+        postRating(owner.accessToken(), "rating-list-restaurant-key-1", """
                 {
                   "restaurantId": %d,
                   "score": 4.0
                 }
                 """.formatted(restaurant.getId()));
-        postRating(secondUser.accessToken(), "rating-list-restaurant-key-2", """
+        postRating(friend.accessToken(), "rating-list-restaurant-key-2", """
                 {
                   "restaurantId": %d,
                   "score": 5.0
                 }
                 """.formatted(restaurant.getId()));
+        postRating(stranger.accessToken(), "rating-list-restaurant-key-3", """
+                {
+                  "restaurantId": %d,
+                  "score": 3.0
+                }
+                """.formatted(restaurant.getId()));
 
         // when
         mockMvc.perform(get("/api/restaurants/{restaurantId}/ratings", restaurant.getId())
-                        .header("Authorization", "Bearer " + firstUser.accessToken()))
+                        .header("Authorization", "Bearer " + owner.accessToken()))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.length()").value(2))
-                .andExpect(jsonPath("$.content[0].profileId").value(secondUser.profileId().intValue()))
-                .andExpect(jsonPath("$.content[0].nickname").value(secondUser.nickname()))
-                .andExpect(jsonPath("$.content[1].profileId").value(firstUser.profileId().intValue()))
-                .andExpect(jsonPath("$.content[1].nickname").value(firstUser.nickname()));
+                .andExpect(jsonPath("$.content[0].profileId").value(friend.profileId().intValue()))
+                .andExpect(jsonPath("$.content[0].nickname").value(friend.nickname()))
+                .andExpect(jsonPath("$.content[1].profileId").value(owner.profileId().intValue()))
+                .andExpect(jsonPath("$.content[1].nickname").value(owner.nickname()));
     }
 
     private JsonNode postRating(String accessToken, String idempotencyKey, String requestBody) throws Exception {
