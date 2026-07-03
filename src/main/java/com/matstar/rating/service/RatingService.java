@@ -7,14 +7,15 @@ import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.api.dto.RatingCreateRequest;
+import com.matstar.rating.api.dto.MapRatingPinResponse;
 import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RatingResponse;
 import com.matstar.rating.api.dto.RatingUpdateRequest;
-import com.matstar.rating.api.dto.MapRatingPinResponse;
 import com.matstar.rating.api.dto.RestaurantRatingsResponse;
 import com.matstar.rating.entity.IdempotencyRecordEntity;
 import com.matstar.rating.entity.IdempotencyRecordId;
 import com.matstar.rating.entity.RatingEntity;
+import com.matstar.rating.repository.MapRatingPinView;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
 import com.matstar.friend.entity.FollowEntity;
@@ -27,18 +28,16 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
-import java.math.RoundingMode;
 
 @Service
 @RequiredArgsConstructor
@@ -123,7 +122,7 @@ public class RatingService {
         loadProfile(profileId);
         validateViewport(northLatitude, southLatitude, eastLongitude, westLongitude);
 
-        return ratingRepository.findVisibleRatingsByViewport(
+        return ratingRepository.findVisibleRatingPinsByViewport(
                         profileId,
                         southLatitude,
                         northLatitude,
@@ -131,14 +130,7 @@ public class RatingService {
                         eastLongitude,
                         FollowEntity.ACCEPTED
                 ).stream()
-                .collect(Collectors.groupingBy(
-                        rating -> rating.getRestaurant().getId(),
-                        LinkedHashMap::new,
-                        Collectors.toList()
-                ))
-                .values()
-                .stream()
-                .map(ratings -> toMapRatingPinResponse(profileId, ratings))
+                .map(this::toMapRatingPinResponse)
                 .toList();
     }
 
@@ -337,25 +329,22 @@ public class RatingService {
         );
     }
 
-    private MapRatingPinResponse toMapRatingPinResponse(Long profileId, List<RatingEntity> ratings) {
-        RatingEntity firstRating = ratings.get(0);
-        long visibleRatingCount = ratings.size();
-        boolean hasMyRating = ratings.stream().anyMatch(rating -> rating.getProfile().getId().equals(profileId));
-        long friendRatingCount = visibleRatingCount - (hasMyRating ? 1 : 0);
-        BigDecimal averageScore = ratings.stream()
-                .map(RatingEntity::getScore)
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .divide(BigDecimal.valueOf(visibleRatingCount), 1, RoundingMode.HALF_UP);
+    private MapRatingPinResponse toMapRatingPinResponse(MapRatingPinView pinView) {
+        long visibleRatingCount = pinView.getVisibleRatingCount() == null ? 0L : pinView.getVisibleRatingCount();
+        long myRatingCount = pinView.getMyRatingCount() == null ? 0L : pinView.getMyRatingCount();
+        BigDecimal averageScore = pinView.getAverageScore() == null
+                ? null
+                : BigDecimal.valueOf(pinView.getAverageScore()).setScale(1, RoundingMode.HALF_UP);
 
         return new MapRatingPinResponse(
-                firstRating.getRestaurant().getId(),
-                firstRating.getRestaurant().getName(),
-                firstRating.getRestaurant().getCategory(),
-                firstRating.getRestaurant().getLatitude(),
-                firstRating.getRestaurant().getLongitude(),
+                pinView.getRestaurantId(),
+                pinView.getName(),
+                pinView.getCategory(),
+                pinView.getLatitude(),
+                pinView.getLongitude(),
                 visibleRatingCount,
-                hasMyRating,
-                friendRatingCount,
+                myRatingCount > 0,
+                visibleRatingCount - myRatingCount,
                 averageScore
         );
     }
