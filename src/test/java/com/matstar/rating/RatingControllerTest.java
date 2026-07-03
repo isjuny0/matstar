@@ -678,6 +678,113 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.content.friendRatings[0].nickname").value(friend.nickname()));
     }
 
+    @Test
+    @DisplayName("지도 핀 조회는 현재 화면 범위 안의 평점 등록 식당만 반환한다")
+    void getMapPinsReturnsVisibleRestaurantsWithinViewport() throws Exception {
+        // given
+        RestaurantEntity ownerRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-pin-1",
+                "내 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        RestaurantEntity friendRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-pin-2",
+                "친구 식당",
+                "양식",
+                "서울",
+                37.5670,
+                126.9790
+        ));
+        RestaurantEntity strangerRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-pin-3",
+                "남의 식당",
+                "중식",
+                "서울",
+                37.5680,
+                126.9800
+        ));
+        RestaurantEntity outsideRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-pin-4",
+                "범위 밖 식당",
+                "일식",
+                "서울",
+                37.7000,
+                127.1000
+        ));
+        AuthSession owner = loginAndGetSession("map-pin-owner");
+        AuthSession friend = loginAndGetSession("map-pin-friend");
+        AuthSession stranger = loginAndGetSession("map-pin-stranger");
+
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+
+        postRating(owner.accessToken(), "map-pin-key-1", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(ownerRestaurant.getId()));
+        postRating(friend.accessToken(), "map-pin-key-2", """
+                {
+                  "restaurantId": %d,
+                  "score": 5.0
+                }
+                """.formatted(friendRestaurant.getId()));
+        postRating(stranger.accessToken(), "map-pin-key-3", """
+                {
+                  "restaurantId": %d,
+                  "score": 3.5
+                }
+                """.formatted(strangerRestaurant.getId()));
+        postRating(owner.accessToken(), "map-pin-key-4", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.5
+                }
+                """.formatted(outsideRestaurant.getId()));
+
+        // when
+        mockMvc.perform(get("/api/ratings/map/pins")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("northLatitude", "37.5800")
+                        .param("southLatitude", "37.5600")
+                        .param("eastLongitude", "126.9900")
+                        .param("westLongitude", "126.9700"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].restaurantId").value(ownerRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content[0].name").value("내 식당"))
+                .andExpect(jsonPath("$.content[1].restaurantId").value(friendRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content[1].name").value("친구 식당"));
+    }
+
+    @Test
+    @DisplayName("지도 핀 조회는 잘못된 화면 범위를 거부한다")
+    void getMapPinsRejectsInvertedViewport() throws Exception {
+        // given
+        AuthSession owner = loginAndGetSession("map-pin-invalid-owner");
+
+        // when
+        mockMvc.perform(get("/api/ratings/map/pins")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("northLatitude", "37.5600")
+                        .param("southLatitude", "37.5800")
+                        .param("eastLongitude", "126.9900")
+                        .param("westLongitude", "126.9700"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
     private JsonNode postRating(String accessToken, String idempotencyKey, String requestBody) throws Exception {
         String responseBody = mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)
