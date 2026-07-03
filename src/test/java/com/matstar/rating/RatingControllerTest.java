@@ -22,6 +22,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -589,8 +590,8 @@ class RatingControllerTest {
     }
 
     @Test
-    @DisplayName("식당별 평점 목록은 최신순으로 반환된다")
-    void getRestaurantRatingsReturnsRatingsInDescendingOrder() throws Exception {
+    @DisplayName("식당별 평점 조회는 내 평점과 친구 평점을 분리해 반환한다")
+    void getRestaurantRatingsSeparatesMyRatingAndFriendRatings() throws Exception {
         // given
         RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
@@ -633,11 +634,48 @@ class RatingControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
-                .andExpect(jsonPath("$.content.length()").value(2))
-                .andExpect(jsonPath("$.content[0].profileId").value(friend.profileId().intValue()))
-                .andExpect(jsonPath("$.content[0].nickname").value(friend.nickname()))
-                .andExpect(jsonPath("$.content[1].profileId").value(owner.profileId().intValue()))
-                .andExpect(jsonPath("$.content[1].nickname").value(owner.nickname()));
+                .andExpect(jsonPath("$.content.myRating.profileId").value(owner.profileId().intValue()))
+                .andExpect(jsonPath("$.content.myRating.nickname").value(owner.nickname()))
+                .andExpect(jsonPath("$.content.friendRatings.length()").value(1))
+                .andExpect(jsonPath("$.content.friendRatings[0].profileId").value(friend.profileId().intValue()))
+                .andExpect(jsonPath("$.content.friendRatings[0].nickname").value(friend.nickname()));
+    }
+
+    @Test
+    @DisplayName("식당별 평점 조회는 내 평점이 없으면 null로 반환한다")
+    void getRestaurantRatingsReturnsNullMyRatingWhenOwnerHasNoRating() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-list-restaurant-null",
+                "평점 없는 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        AuthSession owner = loginAndGetSession("rating-list-user-null-1");
+        AuthSession friend = loginAndGetSession("rating-list-user-null-2");
+
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+
+        postRating(friend.accessToken(), "rating-list-restaurant-null-key-1", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.5
+                }
+                """.formatted(restaurant.getId()));
+
+        // when
+        mockMvc.perform(get("/api/ratings/restaurants/{restaurantId}", restaurant.getId())
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.myRating").value(nullValue()))
+                .andExpect(jsonPath("$.content.friendRatings.length()").value(1))
+                .andExpect(jsonPath("$.content.friendRatings[0].profileId").value(friend.profileId().intValue()))
+                .andExpect(jsonPath("$.content.friendRatings[0].nickname").value(friend.nickname()));
     }
 
     private JsonNode postRating(String accessToken, String idempotencyKey, String requestBody) throws Exception {
