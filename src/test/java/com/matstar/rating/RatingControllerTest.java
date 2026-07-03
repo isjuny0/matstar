@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.api.dto.SocialLoginRequest;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
+import com.matstar.friend.entity.FollowEntity;
+import com.matstar.friend.repository.FollowRepository;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
@@ -20,11 +22,14 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -50,10 +55,14 @@ class RatingControllerTest {
     @Autowired
     private AuthIdentityRepository authIdentityRepository;
 
+    @Autowired
+    private FollowRepository followRepository;
+
     @BeforeEach
     void setUp() {
         ratingRepository.deleteAll();
         idempotencyRecordRepository.deleteAll();
+        followRepository.deleteAll();
         authIdentityRepository.deleteAll();
         restaurantRepository.deleteAll();
     }
@@ -287,6 +296,73 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("내 평점 목록은 내 평점만 최신순으로 반환된다")
+    void getMyRatingsReturnsOnlyOwnRatingsInDescendingOrder() throws Exception {
+        // given
+        RestaurantEntity firstRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-list-1",
+                "첫 번째 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        RestaurantEntity secondRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-list-2",
+                "두 번째 식당",
+                "양식",
+                "서울",
+                37.5670,
+                126.9790
+        ));
+        RestaurantEntity otherRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-list-3",
+                "다른 사람 식당",
+                "중식",
+                "서울",
+                37.5680,
+                126.9800
+        ));
+        AuthSession owner = loginAndGetSession("rating-list-owner");
+        AuthSession other = loginAndGetSession("rating-list-other");
+
+        postRating(owner.accessToken(), "rating-list-key-1", """
+                {
+                  "restaurantId": %d,
+                  "score": 3.5
+                }
+                """.formatted(firstRestaurant.getId()));
+        postRating(owner.accessToken(), "rating-list-key-2", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.5
+                }
+                """.formatted(secondRestaurant.getId()));
+        postRating(other.accessToken(), "rating-list-key-3", """
+                {
+                  "restaurantId": %d,
+                  "score": 5.0
+                }
+                """.formatted(otherRestaurant.getId()));
+
+        // when
+        mockMvc.perform(get("/api/ratings/me")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].restaurantId").value(secondRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content[1].restaurantId").value(firstRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content[0].profileId").value(owner.profileId().intValue()))
+                .andExpect(jsonPath("$.content[0].nickname").value(owner.nickname()))
+                .andExpect(jsonPath("$.content[1].nickname").value(owner.nickname()));
+    }
+
+    @Test
     @DisplayName("작성자는 평점을 수정할 수 있다")
     void updateRatingAllowsOwnerToEditScoreAndReview() throws Exception {
         // given
@@ -512,6 +588,58 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
+    @Test
+    @DisplayName("식당별 평점 목록은 최신순으로 반환된다")
+    void getRestaurantRatingsReturnsRatingsInDescendingOrder() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-list-restaurant",
+                "평점 목록 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        AuthSession owner = loginAndGetSession("rating-list-user-1");
+        AuthSession friend = loginAndGetSession("rating-list-user-2");
+        AuthSession stranger = loginAndGetSession("rating-list-user-3");
+
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+
+        postRating(owner.accessToken(), "rating-list-restaurant-key-1", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(restaurant.getId()));
+        postRating(friend.accessToken(), "rating-list-restaurant-key-2", """
+                {
+                  "restaurantId": %d,
+                  "score": 5.0
+                }
+                """.formatted(restaurant.getId()));
+        postRating(stranger.accessToken(), "rating-list-restaurant-key-3", """
+                {
+                  "restaurantId": %d,
+                  "score": 3.0
+                }
+                """.formatted(restaurant.getId()));
+
+        // when
+        mockMvc.perform(get("/api/ratings/restaurants/{restaurantId}", restaurant.getId())
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].profileId").value(friend.profileId().intValue()))
+                .andExpect(jsonPath("$.content[0].nickname").value(friend.nickname()))
+                .andExpect(jsonPath("$.content[1].profileId").value(owner.profileId().intValue()))
+                .andExpect(jsonPath("$.content[1].nickname").value(owner.nickname()));
+    }
+
     private JsonNode postRating(String accessToken, String idempotencyKey, String requestBody) throws Exception {
         String responseBody = mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)
@@ -528,6 +656,10 @@ class RatingControllerTest {
     }
 
     private String loginAndGetAccessToken(String externalToken) throws Exception {
+        return loginAndGetSession(externalToken).accessToken();
+    }
+
+    private AuthSession loginAndGetSession(String externalToken) throws Exception {
         SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken, null);
         String responseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -538,6 +670,14 @@ class RatingControllerTest {
                 .getContentAsString();
 
         JsonNode root = objectMapper.readTree(responseBody);
-        return root.path("content").path("accessToken").asText();
+        JsonNode content = root.path("content");
+        return new AuthSession(
+                content.path("profile").path("id").asLong(),
+                content.path("accessToken").asText(),
+                content.path("profile").path("nickname").asText()
+        );
+    }
+
+    private record AuthSession(Long profileId, String accessToken, String nickname) {
     }
 }
