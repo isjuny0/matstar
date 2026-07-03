@@ -731,6 +731,12 @@ class RatingControllerTest {
                   "score": 4.0
                 }
                 """.formatted(ownerRestaurant.getId()));
+        postRating(friend.accessToken(), "map-pin-key-1b", """
+                {
+                  "restaurantId": %d,
+                  "score": 5.0
+                }
+                """.formatted(ownerRestaurant.getId()));
         postRating(friend.accessToken(), "map-pin-key-2", """
                 {
                   "restaurantId": %d,
@@ -763,8 +769,16 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].restaurantId").value(ownerRestaurant.getId().intValue()))
                 .andExpect(jsonPath("$.content[0].name").value("내 식당"))
+                .andExpect(jsonPath("$.content[0].visibleRatingCount").value(2))
+                .andExpect(jsonPath("$.content[0].hasMyRating").value(true))
+                .andExpect(jsonPath("$.content[0].friendRatingCount").value(1))
+                .andExpect(jsonPath("$.content[0].averageScore").value(4.5))
                 .andExpect(jsonPath("$.content[1].restaurantId").value(friendRestaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content[1].name").value("친구 식당"));
+                .andExpect(jsonPath("$.content[1].name").value("친구 식당"))
+                .andExpect(jsonPath("$.content[1].visibleRatingCount").value(1))
+                .andExpect(jsonPath("$.content[1].hasMyRating").value(false))
+                .andExpect(jsonPath("$.content[1].friendRatingCount").value(1))
+                .andExpect(jsonPath("$.content[1].averageScore").value(5.0));
     }
 
     @Test
