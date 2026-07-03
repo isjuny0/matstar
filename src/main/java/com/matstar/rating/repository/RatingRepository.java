@@ -1,6 +1,7 @@
 package com.matstar.rating.repository;
 
 import com.matstar.rating.entity.RatingEntity;
+import com.matstar.restaurant.entity.RestaurantEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -42,6 +43,32 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     List<RatingEntity> findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(
             @Param("profileId") Long profileId,
             @Param("restaurantId") Long restaurantId,
+            @Param("acceptedStatus") String acceptedStatus
+    );
+
+    @Query("""
+            select distinct restaurant
+            from RatingEntity rating
+            join rating.restaurant restaurant
+            where restaurant.latitude between :southLatitude and :northLatitude
+              and restaurant.longitude between :westLongitude and :eastLongitude
+              and (
+                    rating.profile.id = :profileId
+                    or exists (
+                        select 1
+                        from FollowEntity follow
+                        where follow.userId = :profileId
+                          and follow.friendUserId = rating.profile.id
+                          and follow.status = :acceptedStatus
+                    )
+              )
+            """)
+    List<RestaurantEntity> findVisibleRestaurantsByViewport(
+            @Param("profileId") Long profileId,
+            @Param("southLatitude") double southLatitude,
+            @Param("northLatitude") double northLatitude,
+            @Param("westLongitude") double westLongitude,
+            @Param("eastLongitude") double eastLongitude,
             @Param("acceptedStatus") String acceptedStatus
     );
 }

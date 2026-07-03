@@ -10,6 +10,7 @@ import com.matstar.rating.api.dto.RatingCreateRequest;
 import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RatingResponse;
 import com.matstar.rating.api.dto.RatingUpdateRequest;
+import com.matstar.rating.api.dto.MapRatingPinResponse;
 import com.matstar.rating.api.dto.RestaurantRatingsResponse;
 import com.matstar.rating.entity.IdempotencyRecordEntity;
 import com.matstar.rating.entity.IdempotencyRecordId;
@@ -32,6 +33,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.HexFormat;
+import java.util.Comparator;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
@@ -106,6 +108,30 @@ public class RatingService {
                 .toList();
 
         return new RestaurantRatingsResponse(myRating, friendRatings);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MapRatingPinResponse> getMapPins(
+            Long profileId,
+            double northLatitude,
+            double southLatitude,
+            double eastLongitude,
+            double westLongitude
+    ) {
+        loadProfile(profileId);
+        validateViewport(northLatitude, southLatitude, eastLongitude, westLongitude);
+
+        return ratingRepository.findVisibleRestaurantsByViewport(
+                        profileId,
+                        southLatitude,
+                        northLatitude,
+                        westLongitude,
+                        eastLongitude,
+                        FollowEntity.ACCEPTED
+                ).stream()
+                .sorted(Comparator.comparing(RestaurantEntity::getId))
+                .map(this::toMapRatingPinResponse)
+                .toList();
     }
 
     private RatingResponse createRatingInternal(Long profileId, String idempotencyKey, RatingCreateRequest request) {
@@ -184,6 +210,12 @@ public class RatingService {
             throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
         }
         if (ratingId == null) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+    }
+
+    private void validateViewport(double northLatitude, double southLatitude, double eastLongitude, double westLongitude) {
+        if (northLatitude < southLatitude || eastLongitude < westLongitude) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
     }
@@ -294,6 +326,16 @@ public class RatingService {
                 rating.getScore(),
                 rating.getReview(),
                 rating.getVisitedAt()
+        );
+    }
+
+    private MapRatingPinResponse toMapRatingPinResponse(RestaurantEntity restaurant) {
+        return new MapRatingPinResponse(
+                restaurant.getId(),
+                restaurant.getName(),
+                restaurant.getCategory(),
+                restaurant.getLatitude(),
+                restaurant.getLongitude()
         );
     }
 
