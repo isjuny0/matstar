@@ -10,6 +10,7 @@ import com.matstar.rating.api.dto.RatingCreateRequest;
 import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RatingResponse;
 import com.matstar.rating.api.dto.RatingUpdateRequest;
+import com.matstar.rating.api.dto.RestaurantRatingsResponse;
 import com.matstar.rating.entity.IdempotencyRecordEntity;
 import com.matstar.rating.entity.IdempotencyRecordId;
 import com.matstar.rating.entity.RatingEntity;
@@ -85,12 +86,26 @@ public class RatingService {
     }
 
     @Transactional(readOnly = true)
-    public List<RatingListResponse> getRestaurantRatings(Long profileId, Long restaurantId) {
+    public RestaurantRatingsResponse getRestaurantRatings(Long profileId, Long restaurantId) {
         loadProfile(profileId);
         loadRestaurant(restaurantId);
-        return ratingRepository.findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(profileId, restaurantId, FollowEntity.ACCEPTED).stream()
+        List<RatingListResponse> visibleRatings = ratingRepository.findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(
+                        profileId,
+                        restaurantId,
+                        FollowEntity.ACCEPTED
+                ).stream()
                 .map(this::toRatingListResponse)
                 .toList();
+
+        RatingListResponse myRating = visibleRatings.stream()
+                .filter(rating -> rating.profileId().equals(profileId))
+                .findFirst()
+                .orElse(null);
+        List<RatingListResponse> friendRatings = visibleRatings.stream()
+                .filter(rating -> !rating.profileId().equals(profileId))
+                .toList();
+
+        return new RestaurantRatingsResponse(myRating, friendRatings);
     }
 
     private RatingResponse createRatingInternal(Long profileId, String idempotencyKey, RatingCreateRequest request) {

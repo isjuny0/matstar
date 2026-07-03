@@ -6,6 +6,7 @@ import com.matstar.global.dto.SuccessMessage;
 import com.matstar.rating.api.dto.RatingCreateRequest;
 import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RatingResponse;
+import com.matstar.rating.api.dto.RestaurantRatingsResponse;
 import com.matstar.rating.api.dto.RatingUpdateRequest;
 import com.matstar.rating.service.RatingService;
 import jakarta.validation.Valid;
@@ -46,7 +47,7 @@ public class RatingController {
     }
 
     @GetMapping("/restaurants/{restaurantId}")
-    public ResponseDto<List<RatingListResponse>> ratingsByRestaurant(
+    public ResponseDto<RestaurantRatingsResponse> ratingsByRestaurant(
             @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
             @Positive @PathVariable Long restaurantId
     ) {
