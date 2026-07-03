@@ -33,10 +33,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.HexFormat;
-import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.math.RoundingMode;
 
 @Service
 @RequiredArgsConstructor
@@ -121,7 +123,7 @@ public class RatingService {
         loadProfile(profileId);
         validateViewport(northLatitude, southLatitude, eastLongitude, westLongitude);
 
-        return ratingRepository.findVisibleRestaurantsByViewport(
+        return ratingRepository.findVisibleRatingsByViewport(
                         profileId,
                         southLatitude,
                         northLatitude,
@@ -129,8 +131,14 @@ public class RatingService {
                         eastLongitude,
                         FollowEntity.ACCEPTED
                 ).stream()
-                .sorted(Comparator.comparing(RestaurantEntity::getId))
-                .map(this::toMapRatingPinResponse)
+                .collect(Collectors.groupingBy(
+                        rating -> rating.getRestaurant().getId(),
+                        LinkedHashMap::new,
+                        Collectors.toList()
+                ))
+                .values()
+                .stream()
+                .map(ratings -> toMapRatingPinResponse(profileId, ratings))
                 .toList();
     }
 
@@ -329,13 +337,26 @@ public class RatingService {
         );
     }
 
-    private MapRatingPinResponse toMapRatingPinResponse(RestaurantEntity restaurant) {
+    private MapRatingPinResponse toMapRatingPinResponse(Long profileId, List<RatingEntity> ratings) {
+        RatingEntity firstRating = ratings.get(0);
+        long visibleRatingCount = ratings.size();
+        boolean hasMyRating = ratings.stream().anyMatch(rating -> rating.getProfile().getId().equals(profileId));
+        long friendRatingCount = visibleRatingCount - (hasMyRating ? 1 : 0);
+        BigDecimal averageScore = ratings.stream()
+                .map(RatingEntity::getScore)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(BigDecimal.valueOf(visibleRatingCount), 1, RoundingMode.HALF_UP);
+
         return new MapRatingPinResponse(
-                restaurant.getId(),
-                restaurant.getName(),
-                restaurant.getCategory(),
-                restaurant.getLatitude(),
-                restaurant.getLongitude()
+                firstRating.getRestaurant().getId(),
+                firstRating.getRestaurant().getName(),
+                firstRating.getRestaurant().getCategory(),
+                firstRating.getRestaurant().getLatitude(),
+                firstRating.getRestaurant().getLongitude(),
+                visibleRatingCount,
+                hasMyRating,
+                friendRatingCount,
+                averageScore
         );
     }
 

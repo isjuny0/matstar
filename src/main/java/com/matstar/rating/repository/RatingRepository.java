@@ -1,7 +1,6 @@
 package com.matstar.rating.repository;
 
 import com.matstar.rating.entity.RatingEntity;
-import com.matstar.restaurant.entity.RestaurantEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -47,11 +46,12 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     );
 
     @Query("""
-            select distinct restaurant
+            select distinct rating
             from RatingEntity rating
-            join rating.restaurant restaurant
-            where restaurant.latitude between :southLatitude and :northLatitude
-              and restaurant.longitude between :westLongitude and :eastLongitude
+            join fetch rating.profile
+            join fetch rating.restaurant
+            where rating.restaurant.latitude between :southLatitude and :northLatitude
+              and rating.restaurant.longitude between :westLongitude and :eastLongitude
               and (
                     rating.profile.id = :profileId
                     or exists (
@@ -62,8 +62,9 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                           and follow.status = :acceptedStatus
                     )
               )
+            order by rating.restaurant.id asc, rating.visitedAt desc, rating.id desc
             """)
-    List<RestaurantEntity> findVisibleRestaurantsByViewport(
+    List<RatingEntity> findVisibleRatingsByViewport(
             @Param("profileId") Long profileId,
             @Param("southLatitude") double southLatitude,
             @Param("northLatitude") double northLatitude,
