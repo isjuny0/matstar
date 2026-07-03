@@ -2,9 +2,11 @@ package com.matstar.rating.repository;
 
 import com.matstar.rating.entity.RatingEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
@@ -58,6 +60,8 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             from RatingEntity rating
             where rating.restaurant.latitude between :southLatitude and :northLatitude
               and rating.restaurant.longitude between :westLongitude and :eastLongitude
+              and rating.score >= :minScore
+              and (:cursor is null or rating.restaurant.id > :cursor)
               and (
                     rating.profile.id = :profileId
                     or exists (
@@ -67,6 +71,11 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                           and follow.friendUserId = rating.profile.id
                           and follow.status = :acceptedStatus
                     )
+              )
+              and (
+                    :scope = 'ALL'
+                    or (:scope = 'MINE' and rating.profile.id = :profileId)
+                    or (:scope = 'FRIENDS' and rating.profile.id <> :profileId)
               )
             group by
                 rating.restaurant.id,
@@ -82,6 +91,10 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             @Param("northLatitude") double northLatitude,
             @Param("westLongitude") double westLongitude,
             @Param("eastLongitude") double eastLongitude,
-            @Param("acceptedStatus") String acceptedStatus
+            @Param("minScore") BigDecimal minScore,
+            @Param("cursor") Long cursor,
+            @Param("scope") String scope,
+            @Param("acceptedStatus") String acceptedStatus,
+            Pageable pageable
     );
 }

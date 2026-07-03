@@ -3,7 +3,6 @@ package com.matstar.rating.api;
 import com.matstar.auth.domain.AuthenticatedProfile;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
-import com.matstar.rating.api.dto.MapRatingPinResponse;
 import com.matstar.rating.api.dto.RatingCreateRequest;
 import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RatingResponse;
@@ -11,8 +10,6 @@ import com.matstar.rating.api.dto.RestaurantRatingsResponse;
 import com.matstar.rating.api.dto.RatingUpdateRequest;
 import com.matstar.rating.service.RatingService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -26,7 +23,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -58,20 +54,6 @@ public class RatingController {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
                 ratingService.getRestaurantRatings(authenticatedProfile.profileId(), restaurantId)
-        );
-    }
-
-    @GetMapping("/map/pins")
-    public ResponseDto<List<MapRatingPinResponse>> mapPins(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
-            @DecimalMax("90") @DecimalMin("-90") @RequestParam double northLatitude,
-            @DecimalMax("90") @DecimalMin("-90") @RequestParam double southLatitude,
-            @DecimalMax("180") @DecimalMin("-180") @RequestParam double eastLongitude,
-            @DecimalMax("180") @DecimalMin("-180") @RequestParam double westLongitude
-    ) {
-        return ResponseDto.ofSuccess(
-                SuccessMessage.OPERATION_SUCCESS,
-                ratingService.getMapPins(authenticatedProfile.profileId(), northLatitude, southLatitude, eastLongitude, westLongitude)
         );
     }
 

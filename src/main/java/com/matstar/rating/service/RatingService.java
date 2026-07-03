@@ -6,12 +6,14 @@ import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
+import com.matstar.rating.api.dto.MapRatingPageResponse;
 import com.matstar.rating.api.dto.RatingCreateRequest;
 import com.matstar.rating.api.dto.MapRatingPinResponse;
 import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RatingResponse;
 import com.matstar.rating.api.dto.RatingUpdateRequest;
 import com.matstar.rating.api.dto.RestaurantRatingsResponse;
+import com.matstar.rating.api.dto.MapRatingScope;
 import com.matstar.rating.entity.IdempotencyRecordEntity;
 import com.matstar.rating.entity.IdempotencyRecordId;
 import com.matstar.rating.entity.RatingEntity;
@@ -25,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -33,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.HexFormat;
 import java.util.concurrent.ConcurrentHashMap;
@@ -112,26 +116,41 @@ public class RatingService {
     }
 
     @Transactional(readOnly = true)
-    public List<MapRatingPinResponse> getMapPins(
+    public MapRatingPageResponse getMapRatings(
             Long profileId,
-            double northLatitude,
-            double southLatitude,
-            double eastLongitude,
-            double westLongitude
+            String bbox,
+            String scope,
+            BigDecimal minScore,
+            Long cursor,
+            int limit
     ) {
         loadProfile(profileId);
-        validateViewport(northLatitude, southLatitude, eastLongitude, westLongitude);
 
-        return ratingRepository.findVisibleRatingPinsByViewport(
-                        profileId,
-                        southLatitude,
-                        northLatitude,
-                        westLongitude,
-                        eastLongitude,
-                        FollowEntity.ACCEPTED
-                ).stream()
+        MapRatingBounds bounds = parseBounds(bbox);
+        MapRatingScope mapScope = MapRatingScope.from(scope);
+        validateScore(minScore);
+        validateLimit(limit);
+
+        List<MapRatingPinView> rows = ratingRepository.findVisibleRatingPinsByViewport(
+                profileId,
+                bounds.southLatitude(),
+                bounds.northLatitude(),
+                bounds.westLongitude(),
+                bounds.eastLongitude(),
+                minScore,
+                cursor,
+                mapScope.name(),
+                FollowEntity.ACCEPTED,
+                PageRequest.of(0, limit + 1)
+        );
+
+        boolean hasNext = rows.size() > limit;
+        List<MapRatingPinResponse> items = new ArrayList<>(rows.subList(0, Math.min(rows.size(), limit)).stream()
                 .map(this::toMapRatingPinResponse)
-                .toList();
+                .toList());
+
+        Long nextCursor = hasNext ? items.get(items.size() - 1).restaurantId() : null;
+        return new MapRatingPageResponse(items, nextCursor, hasNext);
     }
 
     private RatingResponse createRatingInternal(Long profileId, String idempotencyKey, RatingCreateRequest request) {
@@ -214,8 +233,8 @@ public class RatingService {
         }
     }
 
-    private void validateViewport(double northLatitude, double southLatitude, double eastLongitude, double westLongitude) {
-        if (northLatitude < southLatitude || eastLongitude < westLongitude) {
+    private void validateLimit(int limit) {
+        if (limit <= 0) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
     }
@@ -349,6 +368,32 @@ public class RatingService {
         );
     }
 
+    private MapRatingBounds parseBounds(String bbox) {
+        if (!StringUtils.hasText(bbox)) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+
+        String[] parts = bbox.split(",");
+        if (parts.length != 4) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+
+        try {
+            double westLongitude = Double.parseDouble(parts[0].trim());
+            double southLatitude = Double.parseDouble(parts[1].trim());
+            double eastLongitude = Double.parseDouble(parts[2].trim());
+            double northLatitude = Double.parseDouble(parts[3].trim());
+
+            if (northLatitude < southLatitude || eastLongitude < westLongitude) {
+                throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+            }
+
+            return new MapRatingBounds(southLatitude, northLatitude, westLongitude, eastLongitude);
+        } catch (NumberFormatException ex) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+    }
+
     private void saveIdempotencyRecord(
             Long profileId,
             String idempotencyKey,
@@ -392,5 +437,8 @@ public class RatingService {
     }
 
     private record RatingTargets(ProfileEntity profile, RestaurantEntity restaurant) {
+    }
+
+    private record MapRatingBounds(double southLatitude, double northLatitude, double westLongitude, double eastLongitude) {
     }
 }
