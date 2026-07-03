@@ -873,6 +873,60 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
+    @Test
+    @DisplayName("지도 영역 평점 조회는 숫자형 쿼리 파라미터 타입 오류를 거부한다")
+    void getMapRatingsRejectsTypeMismatchQueryParams() throws Exception {
+        // given
+        AuthSession owner = loginAndGetSession("map-rating-type-mismatch-owner");
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "126.9700,37.5600,126.9900,37.5800")
+                        .param("scope", "ALL")
+                        .param("minScore", "abc")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("지도 영역 평점 조회는 범위를 벗어난 bbox를 거부한다")
+    void getMapRatingsRejectsOutOfRangeBbox() throws Exception {
+        // given
+        AuthSession owner = loginAndGetSession("map-rating-oob-owner");
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "200,100,300,150")
+                        .param("scope", "ALL")
+                        .param("minScore", "1.0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("지도 영역 평점 조회는 NaN bbox를 거부한다")
+    void getMapRatingsRejectsNaNBbox() throws Exception {
+        // given
+        AuthSession owner = loginAndGetSession("map-rating-nan-owner");
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "NaN,37.5600,126.9900,37.5800")
+                        .param("scope", "ALL")
+                        .param("minScore", "1.0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
     private JsonNode postRating(String accessToken, String idempotencyKey, String requestBody) throws Exception {
         String responseBody = mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)

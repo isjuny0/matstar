@@ -384,7 +384,18 @@ public class RatingService {
             double eastLongitude = Double.parseDouble(parts[2].trim());
             double northLatitude = Double.parseDouble(parts[3].trim());
 
-            if (northLatitude < southLatitude || eastLongitude < westLongitude) {
+            if (!isFiniteCoordinate(westLongitude)
+                    || !isFiniteCoordinate(southLatitude)
+                    || !isFiniteCoordinate(eastLongitude)
+                    || !isFiniteCoordinate(northLatitude)) {
+                throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+            }
+            if (!isValidLongitude(westLongitude)
+                    || !isValidLongitude(eastLongitude)
+                    || !isValidLatitude(southLatitude)
+                    || !isValidLatitude(northLatitude)
+                    || northLatitude < southLatitude
+                    || eastLongitude < westLongitude) {
                 throw new ApiException(GlobalErrorCode.BAD_REQUEST);
             }
 
@@ -392,6 +403,18 @@ public class RatingService {
         } catch (NumberFormatException ex) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
+    }
+
+    private boolean isFiniteCoordinate(double coordinate) {
+        return Double.isFinite(coordinate);
+    }
+
+    private boolean isValidLatitude(double latitude) {
+        return latitude >= -90.0 && latitude <= 90.0;
+    }
+
+    private boolean isValidLongitude(double longitude) {
+        return longitude >= -180.0 && longitude <= 180.0;
     }
 
     private void saveIdempotencyRecord(
