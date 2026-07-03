@@ -45,6 +45,17 @@ public class RatingController {
         );
     }
 
+    @GetMapping("/restaurants/{restaurantId}")
+    public ResponseDto<List<RatingListResponse>> ratingsByRestaurant(
+            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @Positive @PathVariable Long restaurantId
+    ) {
+        return ResponseDto.ofSuccess(
+                SuccessMessage.OPERATION_SUCCESS,
+                ratingService.getRestaurantRatings(authenticatedProfile.profileId(), restaurantId)
+        );
+    }
+
     @PostMapping
     public ResponseDto<RatingResponse> create(
             @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,

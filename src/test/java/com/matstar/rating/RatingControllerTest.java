@@ -628,7 +628,7 @@ class RatingControllerTest {
                 """.formatted(restaurant.getId()));
 
         // when
-        mockMvc.perform(get("/api/restaurants/{restaurantId}/ratings", restaurant.getId())
+        mockMvc.perform(get("/api/ratings/restaurants/{restaurantId}", restaurant.getId())
                         .header("Authorization", "Bearer " + owner.accessToken()))
                 // then
                 .andExpect(status().isOk())
