@@ -678,6 +678,255 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.content.friendRatings[0].nickname").value(friend.nickname()));
     }
 
+    @Test
+    @DisplayName("지도 영역 평점 조회는 bbox, scope, minScore를 반영해 식당 단위로 반환한다")
+    void getMapRatingsReturnsRestaurantPinsByViewportAndFilter() throws Exception {
+        // given
+        RestaurantEntity ownerRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-1",
+                "내 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        RestaurantEntity friendRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-2",
+                "친구 식당",
+                "양식",
+                "서울",
+                37.5670,
+                126.9790
+        ));
+        RestaurantEntity mineRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-3",
+                "내 또 다른 식당",
+                "일식",
+                "서울",
+                37.5680,
+                126.9800
+        ));
+        RestaurantEntity strangerRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-4",
+                "남의 식당",
+                "중식",
+                "서울",
+                37.5690,
+                126.9810
+        ));
+        AuthSession owner = loginAndGetSession("map-rating-owner");
+        AuthSession friend = loginAndGetSession("map-rating-friend");
+        AuthSession stranger = loginAndGetSession("map-rating-stranger");
+
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+
+        postRating(owner.accessToken(), "map-rating-key-1", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(ownerRestaurant.getId()));
+        postRating(friend.accessToken(), "map-rating-key-2", """
+                {
+                  "restaurantId": %d,
+                  "score": 5.0
+                }
+                """.formatted(ownerRestaurant.getId()));
+        postRating(friend.accessToken(), "map-rating-key-3", """
+                {
+                  "restaurantId": %d,
+                  "score": 5.0
+                }
+                """.formatted(friendRestaurant.getId()));
+        postRating(owner.accessToken(), "map-rating-key-4", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.5
+                }
+                """.formatted(mineRestaurant.getId()));
+        postRating(stranger.accessToken(), "map-rating-key-5", """
+                {
+                  "restaurantId": %d,
+                  "score": 5.0
+                }
+                """.formatted(strangerRestaurant.getId()));
+
+        // when
+        String bbox = "126.9700,37.5600,126.9900,37.5800";
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", bbox)
+                        .param("scope", "ALL")
+                        .param("minScore", "4.5")
+                        .param("limit", "2"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.items.length()").value(2))
+                .andExpect(jsonPath("$.content.items[0].restaurantId").value(ownerRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.items[0].visibleRatingCount").value(1))
+                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(false))
+                .andExpect(jsonPath("$.content.items[0].friendRatingCount").value(1))
+                .andExpect(jsonPath("$.content.items[0].averageScore").value(5.0))
+                .andExpect(jsonPath("$.content.items[1].restaurantId").value(friendRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.items[1].visibleRatingCount").value(1))
+                .andExpect(jsonPath("$.content.items[1].hasMyRating").value(false))
+                .andExpect(jsonPath("$.content.items[1].friendRatingCount").value(1))
+                .andExpect(jsonPath("$.content.items[1].averageScore").value(5.0))
+                .andExpect(jsonPath("$.content.nextCursor").value(friendRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.hasNext").value(true));
+
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", bbox)
+                        .param("scope", "ALL")
+                        .param("minScore", "4.5")
+                        .param("cursor", String.valueOf(friendRestaurant.getId()))
+                        .param("limit", "2"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.items.length()").value(1))
+                .andExpect(jsonPath("$.content.items[0].restaurantId").value(mineRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.items[0].visibleRatingCount").value(1))
+                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true))
+                .andExpect(jsonPath("$.content.items[0].friendRatingCount").value(0))
+                .andExpect(jsonPath("$.content.items[0].averageScore").value(4.5))
+                .andExpect(jsonPath("$.content.nextCursor").value(nullValue()));
+    }
+
+    @Test
+    @DisplayName("지도 영역 평점 조회는 scope가 내 평가만일 때 내 평점만 반환한다")
+    void getMapRatingsFiltersByMineScope() throws Exception {
+        // given
+        RestaurantEntity ownerRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-mine-1",
+                "내 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        RestaurantEntity friendRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-mine-2",
+                "친구 식당",
+                "양식",
+                "서울",
+                37.5670,
+                126.9790
+        ));
+        AuthSession owner = loginAndGetSession("map-rating-mine-owner");
+        AuthSession friend = loginAndGetSession("map-rating-mine-friend");
+
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+
+        postRating(owner.accessToken(), "map-rating-mine-key-1", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(ownerRestaurant.getId()));
+        postRating(friend.accessToken(), "map-rating-mine-key-2", """
+                {
+                  "restaurantId": %d,
+                  "score": 5.0
+                }
+                """.formatted(friendRestaurant.getId()));
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "126.9700,37.5600,126.9900,37.5800")
+                        .param("scope", "MINE")
+                        .param("minScore", "1.0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.items.length()").value(1))
+                .andExpect(jsonPath("$.content.items[0].restaurantId").value(ownerRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true))
+                .andExpect(jsonPath("$.content.items[0].friendRatingCount").value(0));
+    }
+
+    @Test
+    @DisplayName("지도 영역 평점 조회는 잘못된 bbox를 거부한다")
+    void getMapRatingsRejectsMalformedBbox() throws Exception {
+        // given
+        AuthSession owner = loginAndGetSession("map-rating-invalid-owner");
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "126.9700,37.5800,126.9900,37.5600")
+                        .param("scope", "ALL")
+                        .param("minScore", "1.0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("지도 영역 평점 조회는 숫자형 쿼리 파라미터 타입 오류를 거부한다")
+    void getMapRatingsRejectsTypeMismatchQueryParams() throws Exception {
+        // given
+        AuthSession owner = loginAndGetSession("map-rating-type-mismatch-owner");
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "126.9700,37.5600,126.9900,37.5800")
+                        .param("scope", "ALL")
+                        .param("minScore", "abc")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("지도 영역 평점 조회는 범위를 벗어난 bbox를 거부한다")
+    void getMapRatingsRejectsOutOfRangeBbox() throws Exception {
+        // given
+        AuthSession owner = loginAndGetSession("map-rating-oob-owner");
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "200,100,300,150")
+                        .param("scope", "ALL")
+                        .param("minScore", "1.0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("지도 영역 평점 조회는 NaN bbox를 거부한다")
+    void getMapRatingsRejectsNaNBbox() throws Exception {
+        // given
+        AuthSession owner = loginAndGetSession("map-rating-nan-owner");
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "NaN,37.5600,126.9900,37.5800")
+                        .param("scope", "ALL")
+                        .param("minScore", "1.0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
     private JsonNode postRating(String accessToken, String idempotencyKey, String requestBody) throws Exception {
         String responseBody = mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)
