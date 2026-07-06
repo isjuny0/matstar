@@ -16,7 +16,15 @@ import java.util.Map;
 @Profile({"local", "test"})
 public class LocalKakaoTokenVerifier implements SocialTokenVerifier {
 
-    private static final String TEST_TOKEN_PREFIX = "kakao-token-";
+    private static final String[] SYNTHETIC_TOKEN_PREFIXES = {
+            "kakao-token-",
+            "jwt-auth-token",
+            "friend-",
+            "invite-",
+            "rating-",
+            "map-rating-",
+            "invalid-token"
+    };
 
     private final RestClient restClient = RestClient.builder()
             .baseUrl("https://kapi.kakao.com")
@@ -65,7 +73,16 @@ public class LocalKakaoTokenVerifier implements SocialTokenVerifier {
     }
 
     private boolean isSyntheticToken(String externalToken) {
-        return externalToken != null && externalToken.startsWith(TEST_TOKEN_PREFIX);
+        if (externalToken == null || externalToken.isBlank()) {
+            return false;
+        }
+
+        for (String prefix : SYNTHETIC_TOKEN_PREFIXES) {
+            if (externalToken.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SuppressWarnings("unchecked")
