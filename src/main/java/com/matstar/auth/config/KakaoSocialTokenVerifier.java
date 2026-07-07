@@ -13,7 +13,7 @@ import org.springframework.web.client.RestClient;
 import java.util.Map;
 
 @Component
-@Profile("prod")
+@Profile("!test")
 public class KakaoSocialTokenVerifier implements SocialTokenVerifier {
 
     private final RestClient restClient;
