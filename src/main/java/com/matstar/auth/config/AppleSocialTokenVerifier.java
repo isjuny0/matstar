@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 @Component
-@Profile("prod")
+@Profile("!test")
 public class AppleSocialTokenVerifier implements SocialTokenVerifier {
 
     private static final String APPLE_JWKS_URI = "https://appleid.apple.com/auth/keys";

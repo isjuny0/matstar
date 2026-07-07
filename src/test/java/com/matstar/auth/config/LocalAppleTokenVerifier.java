@@ -7,20 +7,20 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile({"local", "test"})
-public class LocalKakaoTokenVerifier implements SocialTokenVerifier {
+@Profile("test")
+public class LocalAppleTokenVerifier implements SocialTokenVerifier {
 
     @Override
     public AuthProvider provider() {
-        return AuthProvider.KAKAO;
+        return AuthProvider.APPLE;
     }
 
     @Override
     public SocialPrincipal verify(String externalToken) {
         return new SocialPrincipal(
-                LocalTokenVerifierHelper.resolveSubject(AuthProvider.KAKAO, externalToken),
+                LocalTokenVerifierHelper.resolveSubject(AuthProvider.APPLE, externalToken),
                 null,
-                LocalTokenVerifierHelper.resolveNickname(AuthProvider.KAKAO, externalToken),
+                null,
                 null
         );
     }
