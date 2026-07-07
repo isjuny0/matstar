@@ -5,22 +5,17 @@ import com.matstar.auth.api.dto.SocialLoginRequest;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;
-import com.matstar.auth.config.LocalKakaoTokenVerifier;
-import com.matstar.global.exception.ApiException;
-import com.matstar.global.exception.GlobalErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -42,9 +37,6 @@ class AuthControllerTest {
 
     @Autowired
     private AuthIdentityRepository authIdentityRepository;
-
-    @SpyBean
-    private LocalKakaoTokenVerifier localKakaoTokenVerifier;
 
     @BeforeEach
     void setUp() {
@@ -153,10 +145,6 @@ class AuthControllerTest {
     @DisplayName("잘못된 외부 토큰은 거부한다")
     void loginRejectsInvalidExternalToken() throws Exception {
         // given
-        doThrow(new ApiException(GlobalErrorCode.UNAUTHORIZED))
-                .when(localKakaoTokenVerifier)
-                .verify("invalid-token");
-
         SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "invalid-token", null);
 
         // when
