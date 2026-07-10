@@ -27,16 +27,14 @@ public class RestaurantService {
         validatePositive(radiusMeters);
         validatePositive(limit);
         List<RestaurantEntity> remoteResults = kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit);
-        restaurantRefreshService.syncFetchedRestaurants(remoteResults);
-        return toResponses(remoteResults, latitude, longitude);
+        return toResponses(restaurantRefreshService.syncFetchedRestaurants(remoteResults), latitude, longitude);
     }
 
     public List<RestaurantResponse> search(String query, Double latitude, Double longitude, int limit) {
         validateSearchQuery(query);
         validatePositive(limit);
         List<RestaurantEntity> remoteResults = kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit);
-        restaurantRefreshService.syncFetchedRestaurants(remoteResults);
-        return toResponses(remoteResults, latitude, longitude);
+        return toResponses(restaurantRefreshService.syncFetchedRestaurants(remoteResults), latitude, longitude);
     }
 
     private List<RestaurantResponse> toResponses(List<RestaurantEntity> restaurants, Double latitude, Double longitude) {

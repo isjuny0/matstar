@@ -82,6 +82,41 @@ class RestaurantServiceTest {
     }
 
     @Test
+    @DisplayName("기존 식당이 다시 조회되면 응답에는 저장된 식당의 id가 포함된다")
+    void findNearbyReturnsSavedRestaurantIdWhenRestaurantAlreadyExists() {
+        // given
+        RestaurantEntity savedRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "nearby-1",
+                "이전 식당명",
+                "한식",
+                "부산",
+                35.1341,
+                129.1001
+        ));
+        RestaurantEntity fetchedRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "nearby-1",
+                "갱신된 식당명",
+                "한식",
+                "부산",
+                35.1342,
+                129.1002
+        );
+        when(kakaoLocalRestaurantClient.searchNearby(35.1340317, 129.0999605, 2000, 10))
+                .thenReturn(List.of(fetchedRestaurant));
+
+        // when
+        var responses = restaurantService.findNearby(35.1340317, 129.0999605, 2000, 10);
+
+        // then
+        assertThat(responses).hasSize(1);
+        assertThat(responses.get(0).id()).isEqualTo(savedRestaurant.getId());
+        assertThat(responses.get(0).name()).isEqualTo("갱신된 식당명");
+        verify(kakaoLocalRestaurantClient).searchNearby(35.1340317, 129.0999605, 2000, 10);
+    }
+
+    @Test
     @DisplayName("검색은 현재 위치를 함께 보내 카카오 결과를 그대로 저장하고 반환한다")
     void searchUsesKakaoResultsWithCurrentLocation() {
         // given
