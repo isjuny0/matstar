@@ -17,6 +17,7 @@ import org.springframework.test.context.ActiveProfiles;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +26,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -48,6 +50,9 @@ class RestaurantServiceTest {
 
     @MockBean(name = "restaurantRefreshTaskExecutor")
     private TaskExecutor taskExecutor;
+
+    @MockBean
+    private KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
 
     @BeforeEach
     void setUp() {
@@ -106,52 +111,39 @@ class RestaurantServiceTest {
     }
 
     @Test
-    @DisplayName("오래된 데이터면 검색 시 갱신을 예약한다")
-    void searchSchedulesRefreshWhenDataIsStale() {
+    @DisplayName("검색은 현재 위치를 함께 보내 카카오 결과를 그대로 반환하고 저장한다")
+    void searchUsesKakaoResultsWithCurrentLocation() {
         // given
-        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+        RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
-                "stale-2",
-                "국밥집",
+                "search-1",
+                "국밥집A",
                 "한식",
                 "부산",
-                35.1796,
-                129.0756
-        ));
-        markStale(restaurant.getId());
-
-        // when
-        var responses = restaurantService.search("국밥", 35.1796, 129.0756, 10);
-        var repeatedResponses = restaurantService.search("국밥", 35.17964, 129.07564, 10);
-
-        // then
-        assertThat(responses).hasSize(1);
-        assertThat(repeatedResponses).hasSize(1);
-        assertThat(responses.get(0).name()).isEqualTo("국밥집");
-        verify(taskExecutor, times(1)).execute(any(Runnable.class));
-    }
-
-    @Test
-    @DisplayName("최신 데이터면 검색 시 갱신을 예약하지 않는다")
-    void searchDoesNotScheduleRefreshWhenDataIsFresh() {
-        // given
-        restaurantRepository.save(new RestaurantEntity(
+                35.1800,
+                129.0760
+        );
+        RestaurantEntity secondRestaurant = new RestaurantEntity(
                 "KAKAO",
-                "fresh-2",
-                "최신 국밥집",
+                "search-2",
+                "국밥집B",
                 "한식",
                 "부산",
-                35.1796,
-                129.0756
-        ));
+                35.1810,
+                129.0770
+        );
+        when(kakaoLocalRestaurantClient.searchByKeyword("국밥", 35.1796, 129.0756, 10))
+                .thenReturn(List.of(firstRestaurant, secondRestaurant));
 
         // when
         var responses = restaurantService.search("국밥", 35.1796, 129.0756, 10);
 
         // then
-        assertThat(responses).hasSize(1);
-        assertThat(responses.get(0).name()).isEqualTo("최신 국밥집");
-        verify(taskExecutor, never()).execute(any(Runnable.class));
+        assertThat(responses).hasSize(2);
+        assertThat(responses.get(0).name()).isEqualTo("국밥집A");
+        assertThat(responses.get(1).name()).isEqualTo("국밥집B");
+        assertThat(restaurantRepository.count()).isEqualTo(2);
+        verify(kakaoLocalRestaurantClient).searchByKeyword("국밥", 35.1796, 129.0756, 10);
     }
 
     @Test

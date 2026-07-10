@@ -3,6 +3,7 @@ package com.matstar.restaurant;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
+import com.matstar.restaurant.service.KakaoLocalRestaurantClient;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,14 +11,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -36,6 +41,9 @@ class RestaurantControllerTest {
 
     @Autowired
     private IdempotencyRecordRepository idempotencyRecordRepository;
+
+    @MockBean
+    private KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
 
     @BeforeEach
     void setUp() {
@@ -89,7 +97,7 @@ class RestaurantControllerTest {
     @DisplayName("검색어에 포함된 식당만 반환된다")
     void searchReturnsRestaurantsByKeyword() throws Exception {
         // given
-        restaurantRepository.save(new RestaurantEntity(
+        RestaurantEntity restaurant = new RestaurantEntity(
                 "KAKAO",
                 "p3",
                 "국밥집",
@@ -97,20 +105,15 @@ class RestaurantControllerTest {
                 "부산",
                 35.1796,
                 129.0756
-        ));
-        restaurantRepository.save(new RestaurantEntity(
-                "KAKAO",
-                "p4",
-                "파스타집",
-                "양식",
-                "부산",
-                35.1797,
-                129.0757
-        ));
+        );
+        when(kakaoLocalRestaurantClient.searchByKeyword("국밥", 35.1796, 129.0756, 10))
+                .thenReturn(List.of(restaurant));
 
         // when
         mockMvc.perform(get("/api/restaurants/search")
                         .param("query", "국밥")
+                        .param("latitude", "35.1796")
+                        .param("longitude", "129.0756")
                         .param("limit", "10"))
                 // then
                 .andExpect(status().isOk())
