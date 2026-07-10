@@ -23,6 +23,9 @@ matstar:
     issuer: ${AUTH_JWT_ISSUER}
     token-ttl: ${AUTH_JWT_TTL}
     apple-client-id: ${APPLE_CLIENT_ID}
+  restaurant:
+    bootstrap:
+      enabled: false
 
 kakao:
   local:
