@@ -57,7 +57,7 @@ class RestaurantControllerTest {
     @DisplayName("주변 식당은 거리순으로 반환된다")
     void nearbyReturnsRestaurantsSortedByDistance() throws Exception {
         // given
-        restaurantRepository.save(new RestaurantEntity(
+        RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
                 "p1",
                 "가까운 식당",
@@ -65,8 +65,8 @@ class RestaurantControllerTest {
                 "서울",
                 37.5665,
                 126.9780
-        ));
-        restaurantRepository.save(new RestaurantEntity(
+        );
+        RestaurantEntity secondRestaurant = new RestaurantEntity(
                 "KAKAO",
                 "p2",
                 "먼 식당",
@@ -74,7 +74,9 @@ class RestaurantControllerTest {
                 "서울",
                 37.5765,
                 126.9880
-        ));
+        );
+        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 2000, 10))
+                .thenReturn(List.of(firstRestaurant, secondRestaurant));
 
         // when
         mockMvc.perform(get("/api/restaurants/nearby")
@@ -90,6 +92,7 @@ class RestaurantControllerTest {
                 .andExpect(jsonPath("$.content[1].name").value("먼 식당"));
 
         assertThat(restaurantRepository.count()).isEqualTo(2);
+        assertThat(restaurantRepository.findAll()).hasSize(2);
     }
 
     @Test
