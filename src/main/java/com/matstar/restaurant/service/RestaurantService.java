@@ -5,7 +5,6 @@ import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -27,7 +26,6 @@ public class RestaurantService {
 
     private static final Logger log = LoggerFactory.getLogger(RestaurantService.class);
     private static final double EARTH_RADIUS_METERS = 6_371_000.0;
-    private static final int DB_SEARCH_LIMIT = 200;
     private static final Duration STALE_AFTER = Duration.ofDays(7);
     private static final Duration REFRESH_THROTTLE = Duration.ofHours(24);
 
@@ -67,15 +65,9 @@ public class RestaurantService {
     public List<RestaurantResponse> search(String query, Double latitude, Double longitude, int limit) {
         validateSearchQuery(query);
         validatePositive(limit);
-        List<RestaurantEntity> localResults = findSearchEntities(query, latitude, longitude, limit);
-        if (localResults.isEmpty()) {
-            refreshSearchFromRemote(query, latitude, longitude, limit);
-            localResults = findSearchEntities(query, latitude, longitude, limit);
-        } else if (isStale(localResults)) {
-            scheduleRefresh(refreshKeyForSearch(query, latitude, longitude, limit),
-                    () -> refreshSearchFromRemote(query, latitude, longitude, limit));
-        }
-        return toResponses(localResults, latitude, longitude);
+        List<RestaurantEntity> remoteResults = kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit);
+        restaurantRefreshService.syncFetchedRestaurants(remoteResults);
+        return toResponses(remoteResults, latitude, longitude);
     }
 
     private List<RestaurantEntity> findNearbyEntities(double latitude, double longitude, int radiusMeters, int limit) {
@@ -93,28 +85,9 @@ public class RestaurantService {
                 .toList();
     }
 
-    private List<RestaurantEntity> findSearchEntities(String query, Double latitude, Double longitude, int limit) {
-        String normalizedQuery = query.trim();
-        return restaurantRepository.findByNameContainingIgnoreCase(
-                        normalizedQuery,
-                        PageRequest.of(0, Math.max(limit, DB_SEARCH_LIMIT))
-                ).stream()
-                .sorted(Comparator.comparing((RestaurantEntity restaurant) -> distanceMeters(latitude, longitude, restaurant),
-                                Comparator.nullsLast(Long::compareTo))
-                        .thenComparing(RestaurantEntity::getName))
-                .limit(limit)
-                .toList();
-    }
-
     private void refreshNearbyFromRemote(double latitude, double longitude, int radiusMeters, int limit) {
         restaurantRefreshService.syncFetchedRestaurants(
                 kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit)
-        );
-    }
-
-    private void refreshSearchFromRemote(String query, Double latitude, Double longitude, int limit) {
-        restaurantRefreshService.syncFetchedRestaurants(
-                kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit)
         );
     }
 
@@ -178,10 +151,6 @@ public class RestaurantService {
 
     private String refreshKeyForNearby(double latitude, double longitude, int radiusMeters, int limit) {
         return "nearby:" + normalizeCoordinate(latitude) + ':' + normalizeCoordinate(longitude) + ':' + radiusMeters + ':' + limit;
-    }
-
-    private String refreshKeyForSearch(String query, Double latitude, Double longitude, int limit) {
-        return "search:" + query.trim() + ':' + normalizeCoordinate(latitude) + ':' + normalizeCoordinate(longitude) + ':' + limit;
     }
 
     private String normalizeCoordinate(Double coordinate) {

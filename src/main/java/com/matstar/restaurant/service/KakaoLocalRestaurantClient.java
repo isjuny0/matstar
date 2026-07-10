@@ -35,7 +35,7 @@ public class KakaoLocalRestaurantClient {
     @Value("${kakao.local.base-url:" + DEFAULT_BASE_URL + "}")
     private String baseUrl;
 
-    List<RestaurantEntity> searchNearby(double latitude, double longitude, int radiusMeters, int limit) {
+    public List<RestaurantEntity> searchNearby(double latitude, double longitude, int radiusMeters, int limit) {
         validateConfiguration();
 
         String uri = baseUrl + "/v2/local/search/category.json?category_group_code=" + CATEGORY_GROUP_CODE_FD6
@@ -46,7 +46,7 @@ public class KakaoLocalRestaurantClient {
         return fetchRestaurants(uri);
     }
 
-    List<RestaurantEntity> searchByKeyword(String query, Double latitude, Double longitude, int limit) {
+    public List<RestaurantEntity> searchByKeyword(String query, Double latitude, Double longitude, int limit) {
         validateConfiguration();
 
         String encodedQuery = URLEncoder.encode(query, StandardCharsets.UTF_8);
