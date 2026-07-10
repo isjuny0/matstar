@@ -2,6 +2,7 @@ package com.matstar.friend.service;
 
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.friend.api.dto.FriendResponse;
 import com.matstar.friend.api.dto.InviteLinkResponse;
 import com.matstar.friend.entity.FollowEntity;
 import com.matstar.friend.entity.InviteLinkEntity;
@@ -16,6 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -92,6 +96,25 @@ public class FriendConnectionService {
         loadProfile(profileId);
         followRepository.deleteByUserIdAndFriendUserId(profileId, friendProfileId);
         followRepository.deleteByUserIdAndFriendUserId(friendProfileId, profileId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FriendResponse> getFriends(Long profileId) {
+        loadProfile(profileId);
+
+        List<FollowEntity> follows = followRepository.findAllByUserIdAndStatusOrderByAcceptedAtDesc(
+                profileId,
+                FollowEntity.ACCEPTED
+        );
+        Map<Long, ProfileEntity> profileById = new HashMap<>();
+        profileRepository.findAllById(follows.stream().map(FollowEntity::getFriendUserId).toList())
+                .forEach(profile -> profileById.put(profile.getId(), profile));
+
+        return follows.stream()
+                .map(follow -> profileById.get(follow.getFriendUserId()))
+                .filter(profile -> profile != null)
+                .map(profile -> new FriendResponse(profile.getId(), profile.getNickname(), profile.getAvatarUrl()))
+                .toList();
     }
 
     private boolean isAlreadyConnected(Long firstProfileId, Long secondProfileId) {
