@@ -21,7 +21,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RestaurantController {
 
-    private static final int MAX_LIMIT = 50;
+    private static final int MAX_LIMIT = 15;
 
     private final RestaurantService restaurantService;
 

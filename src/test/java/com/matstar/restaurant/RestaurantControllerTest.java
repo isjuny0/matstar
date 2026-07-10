@@ -17,6 +17,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -155,5 +156,26 @@ class RestaurantControllerTest {
                 // then
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("식당 조회 limit은 카카오 상한인 15로 잘린다")
+    void nearbyCapsLimitToKakaoMaximum() throws Exception {
+        // given
+        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 2000, 15))
+                .thenReturn(List.of());
+
+        // when
+        mockMvc.perform(get("/api/restaurants/nearby")
+                        .param("latitude", "37.5665")
+                        .param("longitude", "126.9780")
+                        .param("radiusMeters", "2000")
+                        .param("limit", "50"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        verify(kakaoLocalRestaurantClient).searchNearby(37.5665, 126.9780, 2000, 15);
     }
 }
