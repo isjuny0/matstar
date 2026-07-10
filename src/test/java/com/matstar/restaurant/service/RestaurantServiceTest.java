@@ -17,6 +17,7 @@ import org.springframework.test.context.ActiveProfiles;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +26,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -48,6 +50,9 @@ class RestaurantServiceTest {
 
     @MockBean(name = "restaurantRefreshTaskExecutor")
     private TaskExecutor taskExecutor;
+
+    @MockBean
+    private KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
 
     @BeforeEach
     void setUp() {
@@ -152,6 +157,41 @@ class RestaurantServiceTest {
         assertThat(responses).hasSize(1);
         assertThat(responses.get(0).name()).isEqualTo("최신 국밥집");
         verify(taskExecutor, never()).execute(any(Runnable.class));
+    }
+
+    @Test
+    @DisplayName("검색어 결과가 없으면 현재 위치와 무관하게 키워드만으로 재조회한다")
+    void searchRefreshesWithoutLocationBias() {
+        // given
+        RestaurantEntity fartherRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "remote-1",
+                "국밥집A",
+                "한식",
+                "부산",
+                35.1400,
+                129.1100
+        );
+        RestaurantEntity nearerRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "remote-2",
+                "국밥집B",
+                "한식",
+                "부산",
+                35.1341,
+                129.1001
+        );
+        when(kakaoLocalRestaurantClient.searchByKeyword("국밥", 10))
+                .thenReturn(List.of(fartherRestaurant, nearerRestaurant));
+
+        // when
+        var responses = restaurantService.search("국밥", 35.1340317, 129.0999605, 10);
+
+        // then
+        assertThat(responses).hasSize(2);
+        assertThat(responses.get(0).name()).isEqualTo("국밥집B");
+        assertThat(responses.get(1).name()).isEqualTo("국밥집A");
+        verify(kakaoLocalRestaurantClient).searchByKeyword("국밥", 10);
     }
 
     @Test

@@ -46,7 +46,7 @@ public class KakaoLocalRestaurantClient {
         return fetchRestaurants(uri);
     }
 
-    List<RestaurantEntity> searchByKeyword(String query, Double latitude, Double longitude, int limit) {
+    List<RestaurantEntity> searchByKeyword(String query, int limit) {
         validateConfiguration();
 
         String encodedQuery = URLEncoder.encode(query, StandardCharsets.UTF_8);
@@ -55,10 +55,6 @@ public class KakaoLocalRestaurantClient {
                 .append(encodedQuery)
                 .append("&size=")
                 .append(limit);
-        if (latitude != null && longitude != null) {
-            uri.append("&x=").append(longitude);
-            uri.append("&y=").append(latitude);
-        }
         return fetchRestaurants(uri.toString());
     }
 

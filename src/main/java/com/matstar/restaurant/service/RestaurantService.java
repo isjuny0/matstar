@@ -69,11 +69,11 @@ public class RestaurantService {
         validatePositive(limit);
         List<RestaurantEntity> localResults = findSearchEntities(query, latitude, longitude, limit);
         if (localResults.isEmpty()) {
-            refreshSearchFromRemote(query, latitude, longitude, limit);
+            refreshSearchFromRemote(query, limit);
             localResults = findSearchEntities(query, latitude, longitude, limit);
         } else if (isStale(localResults)) {
-            scheduleRefresh(refreshKeyForSearch(query, latitude, longitude, limit),
-                    () -> refreshSearchFromRemote(query, latitude, longitude, limit));
+            scheduleRefresh(refreshKeyForSearch(query, limit),
+                    () -> refreshSearchFromRemote(query, limit));
         }
         return toResponses(localResults, latitude, longitude);
     }
@@ -112,9 +112,9 @@ public class RestaurantService {
         );
     }
 
-    private void refreshSearchFromRemote(String query, Double latitude, Double longitude, int limit) {
+    private void refreshSearchFromRemote(String query, int limit) {
         restaurantRefreshService.syncFetchedRestaurants(
-                kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit)
+                kakaoLocalRestaurantClient.searchByKeyword(query, limit)
         );
     }
 
@@ -180,8 +180,8 @@ public class RestaurantService {
         return "nearby:" + normalizeCoordinate(latitude) + ':' + normalizeCoordinate(longitude) + ':' + radiusMeters + ':' + limit;
     }
 
-    private String refreshKeyForSearch(String query, Double latitude, Double longitude, int limit) {
-        return "search:" + query.trim() + ':' + normalizeCoordinate(latitude) + ':' + normalizeCoordinate(longitude) + ':' + limit;
+    private String refreshKeyForSearch(String query, int limit) {
+        return "search:" + query.trim() + ':' + limit;
     }
 
     private String normalizeCoordinate(Double coordinate) {
