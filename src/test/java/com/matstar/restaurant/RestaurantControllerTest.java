@@ -76,7 +76,7 @@ class RestaurantControllerTest {
                 37.5765,
                 126.9880
         );
-        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 2000, 10))
+        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 300, 10))
                 .thenReturn(List.of(firstRestaurant, secondRestaurant));
 
         // when
@@ -94,6 +94,7 @@ class RestaurantControllerTest {
 
         assertThat(restaurantRepository.count()).isEqualTo(2);
         assertThat(restaurantRepository.findAll()).hasSize(2);
+        verify(kakaoLocalRestaurantClient).searchNearby(37.5665, 126.9780, 300, 10);
     }
 
     @Test
@@ -160,10 +161,10 @@ class RestaurantControllerTest {
 
     @Test
     @WithMockUser
-    @DisplayName("식당 조회 limit은 카카오 상한인 15로 잘린다")
-    void nearbyCapsLimitToKakaoMaximum() throws Exception {
+    @DisplayName("주변 식당 조회는 반경과 limit를 카카오 상한으로 잘라 전달한다")
+    void nearbyCapsRadiusAndLimitToKakaoMaximum() throws Exception {
         // given
-        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 2000, 15))
+        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 300, 15))
                 .thenReturn(List.of());
 
         // when
@@ -176,6 +177,6 @@ class RestaurantControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
-        verify(kakaoLocalRestaurantClient).searchNearby(37.5665, 126.9780, 2000, 15);
+        verify(kakaoLocalRestaurantClient).searchNearby(37.5665, 126.9780, 300, 15);
     }
 }

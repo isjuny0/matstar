@@ -68,7 +68,7 @@ class JwtAuthenticationIntegrationTest {
     @DisplayName("인증이 없으면 보호된 엔드포인트는 거부한다")
     void protectedEndpointRejectsMissingJwt() throws Exception {
         // when
-        mockMvc.perform(get("/api/restaurants/nearby")
+                mockMvc.perform(get("/api/restaurants/nearby")
                         .param("latitude", "37.5665")
                         .param("longitude", "126.9780")
                         .param("radiusMeters", "1000")
@@ -91,13 +91,13 @@ class JwtAuthenticationIntegrationTest {
                 37.5665,
                 126.9780
         );
-        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 1000, 10))
+        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 300, 10))
                 .thenReturn(List.of(restaurant));
 
         String accessToken = loginAndGetAccessToken();
 
         // when
-        mockMvc.perform(get("/api/restaurants/nearby")
+                mockMvc.perform(get("/api/restaurants/nearby")
                         .header("Authorization", "Bearer " + accessToken)
                         .param("latitude", "37.5665")
                         .param("longitude", "126.9780")
