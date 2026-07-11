@@ -53,6 +53,8 @@ public class KakaoLocalRestaurantClient {
         StringBuilder uri = new StringBuilder(baseUrl)
                 .append("/v2/local/search/keyword.json?query=")
                 .append(encodedQuery)
+                .append("&category_group_code=")
+                .append(CATEGORY_GROUP_CODE_FD6)
                 .append("&size=")
                 .append(limit);
         if (latitude != null && longitude != null) {
@@ -85,6 +87,7 @@ public class KakaoLocalRestaurantClient {
                     .filter(document -> document.id() != null && !document.id().isBlank())
                     .filter(document -> document.x() != null && !document.x().isBlank())
                     .filter(document -> document.y() != null && !document.y().isBlank())
+                    .filter(this::isRestaurantCategory)
                     .map(document -> new RestaurantEntity(
                             PROVIDER,
                             document.id(),
@@ -103,6 +106,10 @@ public class KakaoLocalRestaurantClient {
         } catch (RuntimeException ex) {
             throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
         }
+    }
+
+    private boolean isRestaurantCategory(Document document) {
+        return CATEGORY_GROUP_CODE_FD6.equals(document.categoryGroupCode());
     }
 
     private String firstNonBlank(String first, String second) {
@@ -129,6 +136,7 @@ public class KakaoLocalRestaurantClient {
     public record Document(
             String id,
             @JsonProperty("place_name") String placeName,
+            @JsonProperty("category_group_code") String categoryGroupCode,
             @JsonProperty("category_name") String categoryName,
             @JsonProperty("road_address_name") String roadAddressName,
             @JsonProperty("address_name") String addressName,
