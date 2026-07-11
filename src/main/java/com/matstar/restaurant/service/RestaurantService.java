@@ -4,24 +4,18 @@ import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.restaurant.api.dto.RestaurantResponse;
 import com.matstar.restaurant.entity.RestaurantEntity;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class RestaurantService {
 
     private final KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
     private final RestaurantRefreshService restaurantRefreshService;
-
-    public RestaurantService(
-            KakaoLocalRestaurantClient kakaoLocalRestaurantClient,
-            RestaurantRefreshService restaurantRefreshService
-    ) {
-        this.kakaoLocalRestaurantClient = kakaoLocalRestaurantClient;
-        this.restaurantRefreshService = restaurantRefreshService;
-    }
 
     public List<RestaurantResponse> findNearby(double latitude, double longitude, int radiusMeters, int limit) {
         validatePositive(radiusMeters);

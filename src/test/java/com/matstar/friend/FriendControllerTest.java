@@ -19,6 +19,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -95,6 +96,46 @@ class FriendControllerTest {
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
         assertThat(followRepository.count()).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("친구 목록을 조회하면 연결된 프로필이 반환된다")
+    void getFriendsReturnsConnectedProfiles() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("friend-owner-token");
+        String token = createInviteToken(inviter.accessToken());
+        AuthSession accepter = loginAndGetSession("friend-accepter-token");
+
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                .andExpect(status().isOk());
+
+        // when
+        mockMvc.perform(get("/api/follows")
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(accepter.profileId()))
+                .andExpect(jsonPath("$.content[0].nickname").value(
+                        profileRepository.findById(accepter.profileId()).orElseThrow().getNickname()
+                ));
+    }
+
+    @Test
+    @DisplayName("친구가 없으면 빈 목록을 반환한다")
+    void getFriendsReturnsEmptyListWhenNoFriendsExist() throws Exception {
+        // given
+        AuthSession user = loginAndGetSession("friend-owner-token");
+
+        // when
+        mockMvc.perform(get("/api/follows")
+                        .header("Authorization", "Bearer " + user.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.length()").value(0));
     }
 
     private String createInviteToken(String accessToken) throws Exception {
