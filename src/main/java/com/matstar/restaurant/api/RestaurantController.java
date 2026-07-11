@@ -22,6 +22,7 @@ import java.util.List;
 public class RestaurantController {
 
     private static final int MAX_LIMIT = 15;
+    private static final int MAX_RADIUS_METERS = 300;
 
     private final RestaurantService restaurantService;
 
@@ -34,7 +35,12 @@ public class RestaurantController {
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                restaurantService.findNearby(latitude, longitude, radiusMeters, Math.min(limit, MAX_LIMIT))
+                restaurantService.findNearby(
+                        latitude,
+                        longitude,
+                        Math.min(radiusMeters, MAX_RADIUS_METERS),
+                        Math.min(limit, MAX_LIMIT)
+                )
         );
     }
 
