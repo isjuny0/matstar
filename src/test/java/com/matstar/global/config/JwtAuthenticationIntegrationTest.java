@@ -9,16 +9,21 @@ import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
+import com.matstar.restaurant.service.KakaoLocalRestaurantClient;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -48,6 +53,9 @@ class JwtAuthenticationIntegrationTest {
     @Autowired
     private AuthIdentityRepository authIdentityRepository;
 
+    @MockBean
+    private KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
+
     @BeforeEach
     void setUp() {
         ratingRepository.deleteAll();
@@ -74,7 +82,7 @@ class JwtAuthenticationIntegrationTest {
     @DisplayName("로그인으로 발급된 JWT는 보호된 엔드포인트에서 허용된다")
     void protectedEndpointAcceptsJwtIssuedByLogin() throws Exception {
         // given
-        restaurantRepository.save(new RestaurantEntity(
+        RestaurantEntity restaurant = new RestaurantEntity(
                 "KAKAO",
                 "auth-test-1",
                 "인증 식당",
@@ -82,7 +90,9 @@ class JwtAuthenticationIntegrationTest {
                 "서울",
                 37.5665,
                 126.9780
-        ));
+        );
+        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 1000, 10))
+                .thenReturn(List.of(restaurant));
 
         String accessToken = loginAndGetAccessToken();
 

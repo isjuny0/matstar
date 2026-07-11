@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -16,15 +17,16 @@ public class RestaurantRefreshService {
     private final RestaurantRepository restaurantRepository;
 
     @Transactional
-    public void syncFetchedRestaurants(List<RestaurantEntity> fetchedRestaurants) {
+    public List<RestaurantEntity> syncFetchedRestaurants(List<RestaurantEntity> fetchedRestaurants) {
         Instant syncedAt = Instant.now();
+        List<RestaurantEntity> savedRestaurants = new ArrayList<>(fetchedRestaurants.size());
         for (RestaurantEntity fetchedRestaurant : fetchedRestaurants) {
             fetchedRestaurant.markUpdatedAt(syncedAt);
 
-            restaurantRepository.findByProviderAndProviderPlaceId(
+            RestaurantEntity savedRestaurant = restaurantRepository.findByProviderAndProviderPlaceId(
                     fetchedRestaurant.getProvider(),
                     fetchedRestaurant.getProviderPlaceId()
-            ).ifPresentOrElse(restaurant -> {
+            ).map(restaurant -> {
                 restaurant.updateFrom(
                         fetchedRestaurant.getName(),
                         fetchedRestaurant.getCategory(),
@@ -33,8 +35,10 @@ public class RestaurantRefreshService {
                         fetchedRestaurant.getLongitude()
                 );
                 restaurant.markUpdatedAt(syncedAt);
-                restaurantRepository.save(restaurant);
-            }, () -> restaurantRepository.save(fetchedRestaurant));
+                return restaurantRepository.save(restaurant);
+            }).orElseGet(() -> restaurantRepository.save(fetchedRestaurant));
+            savedRestaurants.add(savedRestaurant);
         }
+        return savedRestaurants;
     }
 }

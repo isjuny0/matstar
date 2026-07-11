@@ -3,6 +3,7 @@ package com.matstar.restaurant;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
+import com.matstar.restaurant.service.KakaoLocalRestaurantClient;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,14 +11,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -37,6 +43,9 @@ class RestaurantControllerTest {
     @Autowired
     private IdempotencyRecordRepository idempotencyRecordRepository;
 
+    @MockBean
+    private KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
+
     @BeforeEach
     void setUp() {
         ratingRepository.deleteAll();
@@ -49,7 +58,7 @@ class RestaurantControllerTest {
     @DisplayName("주변 식당은 거리순으로 반환된다")
     void nearbyReturnsRestaurantsSortedByDistance() throws Exception {
         // given
-        restaurantRepository.save(new RestaurantEntity(
+        RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
                 "p1",
                 "가까운 식당",
@@ -57,8 +66,8 @@ class RestaurantControllerTest {
                 "서울",
                 37.5665,
                 126.9780
-        ));
-        restaurantRepository.save(new RestaurantEntity(
+        );
+        RestaurantEntity secondRestaurant = new RestaurantEntity(
                 "KAKAO",
                 "p2",
                 "먼 식당",
@@ -66,7 +75,9 @@ class RestaurantControllerTest {
                 "서울",
                 37.5765,
                 126.9880
-        ));
+        );
+        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 2000, 10))
+                .thenReturn(List.of(firstRestaurant, secondRestaurant));
 
         // when
         mockMvc.perform(get("/api/restaurants/nearby")
@@ -82,6 +93,7 @@ class RestaurantControllerTest {
                 .andExpect(jsonPath("$.content[1].name").value("먼 식당"));
 
         assertThat(restaurantRepository.count()).isEqualTo(2);
+        assertThat(restaurantRepository.findAll()).hasSize(2);
     }
 
     @Test
@@ -89,7 +101,7 @@ class RestaurantControllerTest {
     @DisplayName("검색어에 포함된 식당만 반환된다")
     void searchReturnsRestaurantsByKeyword() throws Exception {
         // given
-        restaurantRepository.save(new RestaurantEntity(
+        RestaurantEntity restaurant = new RestaurantEntity(
                 "KAKAO",
                 "p3",
                 "국밥집",
@@ -97,20 +109,15 @@ class RestaurantControllerTest {
                 "부산",
                 35.1796,
                 129.0756
-        ));
-        restaurantRepository.save(new RestaurantEntity(
-                "KAKAO",
-                "p4",
-                "파스타집",
-                "양식",
-                "부산",
-                35.1797,
-                129.0757
-        ));
+        );
+        when(kakaoLocalRestaurantClient.searchByKeyword("국밥", 35.1796, 129.0756, 10))
+                .thenReturn(List.of(restaurant));
 
         // when
         mockMvc.perform(get("/api/restaurants/search")
                         .param("query", "국밥")
+                        .param("latitude", "35.1796")
+                        .param("longitude", "129.0756")
                         .param("limit", "10"))
                 // then
                 .andExpect(status().isOk())
@@ -149,5 +156,26 @@ class RestaurantControllerTest {
                 // then
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("식당 조회 limit은 카카오 상한인 15로 잘린다")
+    void nearbyCapsLimitToKakaoMaximum() throws Exception {
+        // given
+        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 2000, 15))
+                .thenReturn(List.of());
+
+        // when
+        mockMvc.perform(get("/api/restaurants/nearby")
+                        .param("latitude", "37.5665")
+                        .param("longitude", "126.9780")
+                        .param("radiusMeters", "2000")
+                        .param("limit", "50"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        verify(kakaoLocalRestaurantClient).searchNearby(37.5665, 126.9780, 2000, 15);
     }
 }
