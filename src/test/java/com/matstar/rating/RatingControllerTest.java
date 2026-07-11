@@ -357,7 +357,13 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].restaurantId").value(secondRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content[0].restaurantName").value(secondRestaurant.getName()))
+                .andExpect(jsonPath("$.content[0].restaurantAddress").value(secondRestaurant.getAddress()))
+                .andExpect(jsonPath("$.content[0].restaurantCategory").value(secondRestaurant.getCategory()))
                 .andExpect(jsonPath("$.content[1].restaurantId").value(firstRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content[1].restaurantName").value(firstRestaurant.getName()))
+                .andExpect(jsonPath("$.content[1].restaurantAddress").value(firstRestaurant.getAddress()))
+                .andExpect(jsonPath("$.content[1].restaurantCategory").value(firstRestaurant.getCategory()))
                 .andExpect(jsonPath("$.content[0].profileId").value(owner.profileId().intValue()))
                 .andExpect(jsonPath("$.content[0].nickname").value(owner.nickname()))
                 .andExpect(jsonPath("$.content[1].nickname").value(owner.nickname()));
@@ -636,6 +642,9 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.myRating.profileId").value(owner.profileId().intValue()))
                 .andExpect(jsonPath("$.content.myRating.nickname").value(owner.nickname()))
+                .andExpect(jsonPath("$.content.myRating.restaurantName").value(restaurant.getName()))
+                .andExpect(jsonPath("$.content.myRating.restaurantAddress").value(restaurant.getAddress()))
+                .andExpect(jsonPath("$.content.myRating.restaurantCategory").value(restaurant.getCategory()))
                 .andExpect(jsonPath("$.content.friendRatings.length()").value(1))
                 .andExpect(jsonPath("$.content.friendRatings[0].profileId").value(friend.profileId().intValue()))
                 .andExpect(jsonPath("$.content.friendRatings[0].nickname").value(friend.nickname()));

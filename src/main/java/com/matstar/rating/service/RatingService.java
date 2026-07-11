@@ -342,6 +342,9 @@ public class RatingService {
                 rating.getProfile().getId(),
                 rating.getProfile().getNickname(),
                 rating.getRestaurant().getId(),
+                rating.getRestaurant().getName(),
+                rating.getRestaurant().getAddress(),
+                rating.getRestaurant().getCategory(),
                 rating.getScore(),
                 rating.getReview(),
                 rating.getVisitedAt()
