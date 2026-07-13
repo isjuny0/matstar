@@ -13,6 +13,8 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
 
     boolean existsByProfileIdAndRestaurantId(Long profileId, Long restaurantId);
 
+    long deleteByProfileId(Long profileId);
+
     @Query("""
             select distinct rating
             from RatingEntity rating
