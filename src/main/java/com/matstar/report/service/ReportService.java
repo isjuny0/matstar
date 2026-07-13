@@ -9,11 +9,13 @@ import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.entity.RatingEntity;
 import com.matstar.rating.repository.RatingRepository;
 import com.matstar.report.api.dto.ReportCreateRequest;
+import com.matstar.report.domain.ReportCreatedEvent;
 import com.matstar.report.domain.ReportTargetType;
 import com.matstar.report.entity.ReportEntity;
 import com.matstar.report.repository.ReportRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,7 @@ public class ReportService {
     private final RatingRepository ratingRepository;
     private final RestaurantRepository restaurantRepository;
     private final ReportRepository reportRepository;
+    private final ApplicationEventPublisher applicationEventPublisher;
     private final ObjectMapper objectMapper;
 
     @Transactional
@@ -49,7 +52,17 @@ public class ReportService {
                 buildTargetSnapshot(reporterId, request)
         );
         try {
-            reportRepository.saveAndFlush(report);
+            ReportEntity savedReport = reportRepository.saveAndFlush(report);
+            applicationEventPublisher.publishEvent(new ReportCreatedEvent(
+                    savedReport.getId(),
+                    reporter.getId(),
+                    reporter.getNickname(),
+                    savedReport.getTargetType(),
+                    savedReport.getTargetId(),
+                    savedReport.getReason(),
+                    savedReport.getTargetSnapshot(),
+                    savedReport.getCreatedAt()
+            ));
         } catch (DataIntegrityViolationException ex) {
             throw new ApiException(GlobalErrorCode.CONFLICT);
         }

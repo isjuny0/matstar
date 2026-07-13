@@ -24,7 +24,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -32,6 +36,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -68,6 +76,9 @@ class ReportControllerTest {
 
     @Autowired
     private InviteLinkRepository inviteLinkRepository;
+
+    @MockBean
+    private JavaMailSender javaMailSender;
 
     @BeforeEach
     void setUp() {
@@ -109,6 +120,8 @@ class ReportControllerTest {
         assertThat(report.getTargetSnapshot()).contains("\"targetType\":\"USER\"");
         assertThat(report.getTargetSnapshot()).contains("\"targetId\":" + target.profileId());
         assertThat(report.getTargetSnapshot()).contains(target.nickname());
+
+        verify(javaMailSender, timeout(3000)).send(any(SimpleMailMessage.class));
     }
 
     @Test
@@ -205,6 +218,34 @@ class ReportControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(GlobalErrorCode.CONFLICT.getErrorCode()));
+
+        assertThat(reportRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("메일 발송이 실패해도 신고 저장은 성공한다")
+    void createReportSucceedsWhenMailSendingFails() throws Exception {
+        // given
+        doThrow(new MailSendException("boom"))
+                .when(javaMailSender)
+                .send(any(SimpleMailMessage.class));
+
+        AuthSession reporter = loginAndGetSession("rating-report-reporter-mail-fail");
+        AuthSession target = loginAndGetSession("rating-report-target-mail-fail");
+        ReportCreateRequest request = new ReportCreateRequest(
+                ReportTargetType.USER,
+                target.profileId(),
+                "메일 실패"
+        );
+
+        // when
+        mockMvc.perform(post("/api/reports")
+                        .header("Authorization", "Bearer " + reporter.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
 
         assertThat(reportRepository.count()).isEqualTo(1);
     }
