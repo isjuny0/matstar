@@ -42,7 +42,7 @@ kakao:
 
 report:
   mail:
-    to: ${REPORT_MAIL_TO:}
+    to: ${REPORT_MAIL_TO}
     admin-url: ${REPORT_ADMIN_URL:}
 
 server:
