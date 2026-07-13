@@ -2,6 +2,7 @@ package com.matstar.report.service;
 
 import com.matstar.report.config.ReportMailProperties;
 import com.matstar.report.domain.ReportCreatedEvent;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
@@ -25,15 +26,18 @@ public class ReportNotificationService {
 
     private final JavaMailSender mailSender;
     private final ReportMailProperties reportMailProperties;
+    private final MeterRegistry meterRegistry;
     private final TaskExecutor reportMailTaskExecutor;
 
     public ReportNotificationService(
             JavaMailSender mailSender,
             ReportMailProperties reportMailProperties,
+            MeterRegistry meterRegistry,
             @Qualifier("reportMailTaskExecutor") TaskExecutor reportMailTaskExecutor
     ) {
         this.mailSender = mailSender;
         this.reportMailProperties = reportMailProperties;
+        this.meterRegistry = meterRegistry;
         this.reportMailTaskExecutor = reportMailTaskExecutor;
     }
 
@@ -42,6 +46,7 @@ public class ReportNotificationService {
         try {
             reportMailTaskExecutor.execute(() -> sendReportCreatedMailAsync(event));
         } catch (TaskRejectedException ex) {
+            meterRegistry.counter("report.mail.submit.rejected").increment();
             log.warn("failed to submit report mail task for reportId={}", event.reportId(), ex);
         }
     }
@@ -49,7 +54,9 @@ public class ReportNotificationService {
     private void sendReportCreatedMailAsync(ReportCreatedEvent event) {
         try {
             mailSender.send(buildMailMessage(event));
+            meterRegistry.counter("report.mail.send.success").increment();
         } catch (MailException ex) {
+            meterRegistry.counter("report.mail.send.failure").increment();
             log.warn("failed to send report mail for reportId={}", event.reportId(), ex);
         }
     }
