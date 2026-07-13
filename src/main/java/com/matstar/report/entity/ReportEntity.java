@@ -1,0 +1,85 @@
+package com.matstar.report.entity;
+
+import com.matstar.auth.entity.ProfileEntity;
+import com.matstar.report.domain.ReportStatus;
+import com.matstar.report.domain.ReportTargetType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+
+@Entity
+@Table(name = "reports")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class ReportEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reporter_id", nullable = false)
+    private ProfileEntity reporter;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "target_type", nullable = false, length = 30)
+    private ReportTargetType targetType;
+
+    @Column(name = "target_id", nullable = false)
+    private Long targetId;
+
+    @Column(nullable = false, length = 80)
+    private String reason;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private ReportStatus status;
+
+    @Column(name = "target_snapshot", nullable = false, columnDefinition = "TEXT")
+    private String targetSnapshot;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "resolved_at")
+    private Instant resolvedAt;
+
+    public ReportEntity(
+            ProfileEntity reporter,
+            ReportTargetType targetType,
+            Long targetId,
+            String reason,
+            String targetSnapshot
+    ) {
+        this.reporter = reporter;
+        this.targetType = targetType;
+        this.targetId = targetId;
+        this.reason = reason;
+        this.targetSnapshot = targetSnapshot;
+        this.status = ReportStatus.PENDING;
+    }
+
+    @PrePersist
+    void prePersist() {
+        if (status == null) {
+            status = ReportStatus.PENDING;
+        }
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+    }
+}
