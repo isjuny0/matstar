@@ -1,7 +1,6 @@
 package com.matstar.rating.repository;
 
 import com.matstar.rating.entity.RatingEntity;
-import com.matstar.report.domain.ReportTargetType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -40,28 +39,12 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                       and follow.status = :acceptedStatus
                 )
             )
-            and not exists (
-                select 1
-                from ReportEntity report
-                where report.reporter.id = :profileId
-                  and report.targetType = :userTargetType
-                  and report.targetId = rating.profile.id
-            )
-            and not exists (
-                select 1
-                from ReportEntity report
-                where report.reporter.id = :profileId
-                  and report.targetType = :ratingTargetType
-                  and report.targetId = rating.id
-            )
             order by rating.visitedAt desc, rating.id desc
             """)
     List<RatingEntity> findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(
             @Param("profileId") Long profileId,
             @Param("restaurantId") Long restaurantId,
-            @Param("acceptedStatus") String acceptedStatus,
-            @Param("userTargetType") ReportTargetType userTargetType,
-            @Param("ratingTargetType") ReportTargetType ratingTargetType
+            @Param("acceptedStatus") String acceptedStatus
     );
 
     @Query("""
@@ -89,20 +72,6 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                           and follow.status = :acceptedStatus
                     )
               )
-              and not exists (
-                    select 1
-                    from ReportEntity report
-                    where report.reporter.id = :profileId
-                      and report.targetType = :userTargetType
-                      and report.targetId = rating.profile.id
-              )
-              and not exists (
-                    select 1
-                    from ReportEntity report
-                    where report.reporter.id = :profileId
-                      and report.targetType = :ratingTargetType
-                      and report.targetId = rating.id
-              )
               and (
                     :scope = 'ALL'
                     or (:scope = 'MINE' and rating.profile.id = :profileId)
@@ -126,8 +95,6 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             @Param("cursor") Long cursor,
             @Param("scope") String scope,
             @Param("acceptedStatus") String acceptedStatus,
-            @Param("userTargetType") ReportTargetType userTargetType,
-            @Param("ratingTargetType") ReportTargetType ratingTargetType,
             Pageable pageable
     );
 }

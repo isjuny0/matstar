@@ -20,7 +20,6 @@ import com.matstar.rating.entity.RatingEntity;
 import com.matstar.rating.repository.MapRatingPinView;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
-import com.matstar.report.domain.ReportTargetType;
 import com.matstar.friend.entity.FollowEntity;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
@@ -100,9 +99,7 @@ public class RatingService {
         List<RatingListResponse> visibleRatings = ratingRepository.findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(
                         profileId,
                         restaurantId,
-                        FollowEntity.ACCEPTED,
-                        ReportTargetType.USER,
-                        ReportTargetType.RATING
+                        FollowEntity.ACCEPTED
                 ).stream()
                 .map(this::toRatingListResponse)
                 .toList();
@@ -144,8 +141,6 @@ public class RatingService {
                 cursor,
                 mapScope.name(),
                 FollowEntity.ACCEPTED,
-                ReportTargetType.USER,
-                ReportTargetType.RATING,
                 PageRequest.of(0, limit + 1)
         );
 

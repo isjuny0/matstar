@@ -8,9 +8,6 @@ import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.friend.repository.FollowRepository;
 import com.matstar.friend.repository.InviteLinkRepository;
-import com.matstar.report.api.dto.ReportCreateRequest;
-import com.matstar.report.domain.ReportTargetType;
-import com.matstar.report.repository.ReportRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,12 +49,8 @@ class FriendControllerTest {
     @Autowired
     private FollowRepository followRepository;
 
-    @Autowired
-    private ReportRepository reportRepository;
-
     @BeforeEach
     void setUp() {
-        reportRepository.deleteAll();
         followRepository.deleteAll();
         inviteLinkRepository.deleteAll();
         authIdentityRepository.deleteAll();
@@ -139,37 +132,6 @@ class FriendControllerTest {
         // when
         mockMvc.perform(get("/api/follows")
                         .header("Authorization", "Bearer " + user.accessToken()))
-                // then
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SUCCESS"))
-                .andExpect(jsonPath("$.content.length()").value(0));
-    }
-
-    @Test
-    @DisplayName("신고한 친구는 친구 목록에서 제외된다")
-    void getFriendsExcludesReportedProfiles() throws Exception {
-        // given
-        AuthSession inviter = loginAndGetSession("friend-report-owner");
-        String token = createInviteToken(inviter.accessToken());
-        AuthSession accepter = loginAndGetSession("friend-report-target");
-
-        mockMvc.perform(post("/api/invites/{token}/accept", token)
-                        .header("Authorization", "Bearer " + accepter.accessToken()))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(post("/api/reports")
-                        .header("Authorization", "Bearer " + inviter.accessToken())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new ReportCreateRequest(
-                                ReportTargetType.USER,
-                                accepter.profileId(),
-                                "불편한 친구"
-                        ))))
-                .andExpect(status().isOk());
-
-        // when
-        mockMvc.perform(get("/api/follows")
-                        .header("Authorization", "Bearer " + inviter.accessToken()))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))

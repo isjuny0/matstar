@@ -8,8 +8,6 @@ import com.matstar.friend.entity.FollowEntity;
 import com.matstar.friend.entity.InviteLinkEntity;
 import com.matstar.friend.repository.FollowRepository;
 import com.matstar.friend.repository.InviteLinkRepository;
-import com.matstar.report.domain.ReportTargetType;
-import com.matstar.report.repository.ReportRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -20,11 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -37,7 +33,6 @@ public class FriendConnectionService {
     private final ProfileRepository profileRepository;
     private final InviteLinkRepository inviteLinkRepository;
     private final FollowRepository followRepository;
-    private final ReportRepository reportRepository;
 
     @Transactional
     public InviteLinkResponse createInviteLink(Long inviterProfileId) {
@@ -114,15 +109,10 @@ public class FriendConnectionService {
         Map<Long, ProfileEntity> profileById = new HashMap<>();
         profileRepository.findAllById(follows.stream().map(FollowEntity::getFriendUserId).toList())
                 .forEach(profile -> profileById.put(profile.getId(), profile));
-        Set<Long> reportedUserIds = new HashSet<>(reportRepository.findTargetIdsByReporterIdAndTargetType(
-                profileId,
-                ReportTargetType.USER
-        ));
 
         return follows.stream()
                 .map(follow -> profileById.get(follow.getFriendUserId()))
                 .filter(profile -> profile != null)
-                .filter(profile -> !reportedUserIds.contains(profile.getId()))
                 .map(profile -> new FriendResponse(profile.getId(), profile.getNickname(), profile.getAvatarUrl()))
                 .toList();
     }

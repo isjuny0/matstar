@@ -9,9 +9,6 @@ import com.matstar.friend.entity.FollowEntity;
 import com.matstar.friend.repository.FollowRepository;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
-import com.matstar.report.api.dto.ReportCreateRequest;
-import com.matstar.report.domain.ReportTargetType;
-import com.matstar.report.repository.ReportRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -62,14 +59,10 @@ class RatingControllerTest {
     @Autowired
     private FollowRepository followRepository;
 
-    @Autowired
-    private ReportRepository reportRepository;
-
     @BeforeEach
     void setUp() {
         ratingRepository.deleteAll();
         idempotencyRecordRepository.deleteAll();
-        reportRepository.deleteAll();
         followRepository.deleteAll();
         authIdentityRepository.deleteAll();
         restaurantRepository.deleteAll();
@@ -374,49 +367,6 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.content[0].profileId").value(owner.profileId().intValue()))
                 .andExpect(jsonPath("$.content[0].nickname").value(owner.nickname()))
                 .andExpect(jsonPath("$.content[1].nickname").value(owner.nickname()));
-    }
-
-    @Test
-    @DisplayName("신고한 사용자와 평점은 식당별 평점 조회에서 제외된다")
-    void getRestaurantRatingsExcludesReportedUserAndRating() throws Exception {
-        // given
-        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
-                "KAKAO",
-                "rating-report-filter-1",
-                "신고 필터 식당",
-                "한식",
-                "서울",
-                37.5665,
-                126.9780
-        ));
-        AuthSession reporter = loginAndGetSession("rating-report-filter-reporter");
-        AuthSession reportedUser = loginAndGetSession("rating-report-filter-user");
-        AuthSession reportedRatingAuthor = loginAndGetSession("rating-report-filter-rating-author");
-
-        postRating(reportedUser.accessToken(), "rating-report-filter-key-1", """
-                {
-                  "restaurantId": %d,
-                  "score": 4.0
-                }
-                """.formatted(restaurant.getId()));
-        JsonNode reportedRating = postRating(reportedRatingAuthor.accessToken(), "rating-report-filter-key-2", """
-                {
-                  "restaurantId": %d,
-                  "score": 4.5
-                }
-                """.formatted(restaurant.getId()));
-
-        reportTarget(reporter.accessToken(), ReportTargetType.USER, reportedUser.profileId(), "불편한 사용자");
-        reportTarget(reporter.accessToken(), ReportTargetType.RATING, reportedRating.path("content").path("id").asLong(), "불편한 평점");
-
-        // when
-        mockMvc.perform(get("/api/ratings/restaurants/{restaurantId}", restaurant.getId())
-                        .header("Authorization", "Bearer " + reporter.accessToken()))
-                // then
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SUCCESS"))
-                .andExpect(jsonPath("$.content.myRating").value(nullValue()))
-                .andExpect(jsonPath("$.content.friendRatings.length()").value(0));
     }
 
     @Test
@@ -1003,18 +953,6 @@ class RatingControllerTest {
 
     private String loginAndGetAccessToken(String externalToken) throws Exception {
         return loginAndGetSession(externalToken).accessToken();
-    }
-
-    private void reportTarget(String accessToken, ReportTargetType targetType, Long targetId, String reason) throws Exception {
-        mockMvc.perform(post("/api/reports")
-                        .header("Authorization", "Bearer " + accessToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new ReportCreateRequest(
-                                targetType,
-                                targetId,
-                                reason
-                        ))))
-                .andExpect(status().isOk());
     }
 
     private AuthSession loginAndGetSession(String externalToken) throws Exception {
