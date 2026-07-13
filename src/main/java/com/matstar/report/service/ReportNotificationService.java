@@ -2,12 +2,13 @@ package com.matstar.report.service;
 
 import com.matstar.report.config.ReportMailProperties;
 import com.matstar.report.domain.ReportCreatedEvent;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -17,7 +18,6 @@ import java.time.format.DateTimeFormatter;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class ReportNotificationService {
 
     private static final DateTimeFormatter CREATED_AT_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
@@ -25,15 +25,28 @@ public class ReportNotificationService {
 
     private final JavaMailSender mailSender;
     private final ReportMailProperties reportMailProperties;
+    private final TaskExecutor reportMailTaskExecutor;
 
-    @Async
+    public ReportNotificationService(
+            JavaMailSender mailSender,
+            ReportMailProperties reportMailProperties,
+            @Qualifier("reportMailTaskExecutor") TaskExecutor reportMailTaskExecutor
+    ) {
+        this.mailSender = mailSender;
+        this.reportMailProperties = reportMailProperties;
+        this.reportMailTaskExecutor = reportMailTaskExecutor;
+    }
+
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void sendReportCreatedMail(ReportCreatedEvent event) {
-        if (reportMailProperties.to() == null || reportMailProperties.to().isBlank()) {
-            log.info("report mail recipient is empty; skip sending reportId={}", event.reportId());
-            return;
+        try {
+            reportMailTaskExecutor.execute(() -> sendReportCreatedMailAsync(event));
+        } catch (TaskRejectedException ex) {
+            log.warn("failed to submit report mail task for reportId={}", event.reportId(), ex);
         }
+    }
 
+    private void sendReportCreatedMailAsync(ReportCreatedEvent event) {
         try {
             mailSender.send(buildMailMessage(event));
         } catch (MailException ex) {
