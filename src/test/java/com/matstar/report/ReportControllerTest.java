@@ -179,6 +179,36 @@ class ReportControllerTest {
         assertThat(reportRepository.count()).isEqualTo(0);
     }
 
+    @Test
+    @DisplayName("같은 대상은 중복 신고할 수 없다")
+    void createReportRejectsDuplicateTarget() throws Exception {
+        // given
+        AuthSession reporter = loginAndGetSession("rating-report-reporter-duplicate");
+        AuthSession target = loginAndGetSession("rating-report-target-duplicate");
+        ReportCreateRequest request = new ReportCreateRequest(
+                ReportTargetType.USER,
+                target.profileId(),
+                "중복 신고"
+        );
+
+        // when
+        mockMvc.perform(post("/api/reports")
+                        .header("Authorization", "Bearer " + reporter.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk());
+
+        // then
+        mockMvc.perform(post("/api/reports")
+                        .header("Authorization", "Bearer " + reporter.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.CONFLICT.getErrorCode()));
+
+        assertThat(reportRepository.count()).isEqualTo(1);
+    }
+
     private AuthSession loginAndGetSession(String externalToken) throws Exception {
         SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken, null);
 

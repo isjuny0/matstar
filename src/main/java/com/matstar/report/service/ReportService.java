@@ -17,6 +17,7 @@ import com.matstar.restaurant.repository.RestaurantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.util.StringUtils;
 
 import java.util.LinkedHashMap;
@@ -37,6 +38,9 @@ public class ReportService {
         validateRequest(reporterId, request);
 
         ProfileEntity reporter = loadReporter(reporterId);
+        if (reportRepository.existsByReporterIdAndTargetTypeAndTargetId(reporterId, request.targetType(), request.targetId())) {
+            throw new ApiException(GlobalErrorCode.CONFLICT);
+        }
         ReportEntity report = new ReportEntity(
                 reporter,
                 request.targetType(),
@@ -44,7 +48,11 @@ public class ReportService {
                 normalizeReason(request.reason()),
                 buildTargetSnapshot(reporterId, request)
         );
-        reportRepository.save(report);
+        try {
+            reportRepository.saveAndFlush(report);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ApiException(GlobalErrorCode.CONFLICT);
+        }
     }
 
     private void validateRequest(Long reporterId, ReportCreateRequest request) {
