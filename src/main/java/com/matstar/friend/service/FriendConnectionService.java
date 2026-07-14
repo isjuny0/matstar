@@ -101,7 +101,6 @@ public class FriendConnectionService {
     public void deleteFriendRelation(Long profileId, Long friendProfileId) {
         loadProfile(profileId);
         followRepository.deleteByUserIdAndFriendUserId(profileId, friendProfileId);
-        followRepository.deleteByUserIdAndFriendUserId(friendProfileId, profileId);
     }
 
     @Transactional(readOnly = true)
