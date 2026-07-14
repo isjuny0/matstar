@@ -3,6 +3,17 @@ spring:
     name: matstar
   config:
     import: optional:file:./.env[.properties]
+  mail:
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:25}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SPRING_MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${SPRING_MAIL_SMTP_STARTTLS:false}
   datasource:
     url: ${DB_URL:jdbc:postgresql://127.0.0.1:15432/matstar}
     username: ${DB_USERNAME:matstar}
@@ -29,10 +40,18 @@ kakao:
     rest-api-key: ${KAKAO_LOCAL_REST_API_KEY:}
     base-url: ${KAKAO_LOCAL_BASE_URL:https://dapi.kakao.com}
 
+report:
+  mail:
+    to: ${REPORT_MAIL_TO}
+    admin-url: ${REPORT_ADMIN_URL:}
+
 server:
   port: ${SERVER_PORT:8080}
 
 management:
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
