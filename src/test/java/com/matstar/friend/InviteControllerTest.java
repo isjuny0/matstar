@@ -29,6 +29,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -251,6 +252,29 @@ class InviteControllerTest {
                 // then
                 .andExpect(status().isGone())
                 .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVITE_LINK_EXHAUSTED.getErrorCode()));
+    }
+
+    @Test
+    @DisplayName("초대 링크를 철회하면 이후 수락할 수 없다")
+    void revokeInviteLinkMakesTokenUnusable() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-owner-token");
+        String token = createInviteToken(inviter.accessToken());
+        AuthSession accepter = loginAndGetSession("invite-friend-token");
+
+        // when
+        mockMvc.perform(delete("/api/invites/{token}", token)
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(inviteLinkRepository.findByToken(token).orElseThrow().isRevoked()).isTrue();
+
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVITE_LINK_REVOKED.getErrorCode()));
     }
 
     private String createInviteToken(String accessToken) throws Exception {
