@@ -3,13 +3,15 @@ package com.matstar.auth.config;
 import com.matstar.auth.domain.AuthenticatedProfile;
 import com.matstar.auth.service.JwtTokenService;
 import com.matstar.global.exception.ApiException;
+import com.matstar.global.dto.ResponseDto;
+import com.matstar.global.exception.GlobalErrorCode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -20,6 +22,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @Component
@@ -27,6 +30,7 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenService jwtTokenService;
+    private final ObjectMapper objectMapper;
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -71,7 +75,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } catch (ApiException ex) {
             SecurityContextHolder.clearContext();
-            throw new BadCredentialsException(ex.getMessage(), ex);
+            writeUnauthorizedResponse(response);
         }
+    }
+
+    private void writeUnauthorizedResponse(HttpServletResponse response) throws IOException {
+        response.setStatus(GlobalErrorCode.UNAUTHORIZED.getHttpStatus().value());
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType("application/json");
+        response.getWriter().write(objectMapper.writeValueAsString(
+                ResponseDto.ofFailure(
+                        GlobalErrorCode.UNAUTHORIZED.getErrorCode(),
+                        GlobalErrorCode.UNAUTHORIZED.getMessage()
+                )
+        ));
     }
 }

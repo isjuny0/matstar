@@ -134,7 +134,7 @@ public class FriendConnectionService {
 
         return follows.stream()
                 .map(follow -> profileById.get(follow.getFriendUserId()))
-                .filter(profile -> profile != null)
+                .filter(profile -> profile != null && profile.isActive())
                 .map(profile -> new FriendResponse(profile.getId(), profile.getNickname(), profile.getAvatarUrl()))
                 .toList();
     }

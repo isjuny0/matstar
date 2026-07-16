@@ -3,6 +3,7 @@ package com.matstar.rating.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.entity.ProfileEntity;
+import com.matstar.auth.entity.ProfileStatus;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
@@ -99,7 +100,8 @@ public class RatingService {
         List<RatingListResponse> visibleRatings = ratingRepository.findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(
                         profileId,
                         restaurantId,
-                        FollowEntity.ACCEPTED
+                        FollowEntity.ACCEPTED,
+                        ProfileStatus.ACTIVE
                 ).stream()
                 .map(this::toRatingListResponse)
                 .toList();
@@ -141,6 +143,7 @@ public class RatingService {
                 cursor,
                 mapScope.name(),
                 FollowEntity.ACCEPTED,
+                ProfileStatus.ACTIVE,
                 PageRequest.of(0, limit + 1)
         );
 

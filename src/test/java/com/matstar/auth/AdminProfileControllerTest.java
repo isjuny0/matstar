@@ -15,10 +15,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.security.authentication.BadCredentialsException;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -76,9 +74,10 @@ class AdminProfileControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
-        assertThatThrownBy(() -> mockMvc.perform(get("/api/ratings/me")
-                        .header("Authorization", "Bearer " + user.accessToken())))
-                .isInstanceOf(BadCredentialsException.class);
+        mockMvc.perform(get("/api/ratings/me")
+                        .header("Authorization", "Bearer " + user.accessToken()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/activate", user.profileId())
                         .header("X-Admin-Token", ADMIN_TOKEN))
