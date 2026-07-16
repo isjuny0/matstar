@@ -7,11 +7,15 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+
 public interface BlockRepository extends JpaRepository<BlockEntity, BlockId> {
 
     boolean existsByBlockerIdAndBlockedId(Long blockerId, Long blockedId);
 
     void deleteByBlockerIdAndBlockedId(Long blockerId, Long blockedId);
+
+    List<BlockEntity> findAllByBlockerIdOrderByCreatedAtDesc(Long blockerId);
 
     @Modifying
     @Query("""

@@ -132,6 +132,48 @@ class BlockControllerTest {
     }
 
     @Test
+    @DisplayName("차단 목록을 조회하면 차단한 프로필이 최신순으로 반환된다")
+    void getBlockedProfilesReturnsBlockedProfilesInDescendingOrder() throws Exception {
+        // given
+        AuthSession blocker = loginAndGetSession("friend-block-list-owner");
+        AuthSession firstBlocked = loginAndGetSession("friend-block-list-target-1");
+        AuthSession secondBlocked = loginAndGetSession("friend-block-list-target-2");
+
+        mockMvc.perform(post("/api/blocks/{userId}", firstBlocked.profileId())
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/blocks/{userId}", secondBlocked.profileId())
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                .andExpect(status().isOk());
+
+        // when
+        mockMvc.perform(get("/api/blocks")
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(secondBlocked.profileId().intValue()))
+                .andExpect(jsonPath("$.content[1].id").value(firstBlocked.profileId().intValue()));
+    }
+
+    @Test
+    @DisplayName("차단 목록이 없으면 빈 배열을 반환한다")
+    void getBlockedProfilesReturnsEmptyListWhenNoBlocksExist() throws Exception {
+        // given
+        AuthSession blocker = loginAndGetSession("friend-block-list-empty-owner");
+
+        // when
+        mockMvc.perform(get("/api/blocks")
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.length()").value(0));
+    }
+
+    @Test
     @DisplayName("차단된 사용자의 평점은 식당 목록과 지도 핀에서 보이지 않는다")
     void blockHidesBlockedRatingsFromRestaurantAndMapQueries() throws Exception {
         // given
