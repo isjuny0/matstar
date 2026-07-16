@@ -73,16 +73,18 @@ public class FriendConnectionService {
             throw new ApiException(GlobalErrorCode.FORBIDDEN);
         }
 
-        if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
-            return;
-        }
-
         Instant now = Instant.now();
+        if (inviteLink.isRevoked()) {
+            throw new ApiException(GlobalErrorCode.INVITE_LINK_REVOKED);
+        }
         if (inviteLink.isExpired(now)) {
             throw new ApiException(GlobalErrorCode.INVITE_LINK_EXPIRED);
         }
         if (inviteLink.isExhausted()) {
             throw new ApiException(GlobalErrorCode.INVITE_LINK_EXHAUSTED);
+        }
+        if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
+            return;
         }
 
         try {
@@ -95,6 +97,19 @@ public class FriendConnectionService {
             }
             throw new ApiException(GlobalErrorCode.CONFLICT);
         }
+    }
+
+    @Transactional
+    public void revokeInviteLink(Long inviterProfileId, String token) {
+        loadProfile(inviterProfileId);
+        InviteLinkEntity inviteLink = inviteLinkRepository.findByTokenForUpdate(token)
+                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+
+        if (!inviteLink.getInviterId().equals(inviterProfileId)) {
+            throw new ApiException(GlobalErrorCode.FORBIDDEN);
+        }
+
+        inviteLink.revoke(Instant.now());
     }
 
     @Transactional

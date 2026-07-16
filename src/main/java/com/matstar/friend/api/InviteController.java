@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -39,5 +40,14 @@ public class InviteController {
     ) {
         friendConnectionService.acceptInviteLink(authenticatedProfile.profileId(), token);
         return ResponseDto.ofSuccess(SuccessMessage.OPERATION_SUCCESS);
+    }
+
+    @DeleteMapping("/{token}")
+    public ResponseDto<Void> revokeInviteLink(
+            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @NotBlank @PathVariable String token
+    ) {
+        friendConnectionService.revokeInviteLink(authenticatedProfile.profileId(), token);
+        return ResponseDto.ofSuccess(SuccessMessage.DELETE_SUCCESS);
     }
 }
