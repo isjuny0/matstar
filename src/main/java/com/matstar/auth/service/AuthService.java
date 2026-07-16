@@ -7,6 +7,7 @@ import com.matstar.auth.domain.SocialPrincipal;
 import com.matstar.auth.domain.SocialTokenVerifier;
 import com.matstar.auth.entity.AuthIdentityEntity;
 import com.matstar.auth.entity.ProfileEntity;
+import com.matstar.auth.entity.ProfileStatus;
 import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;
@@ -71,7 +72,7 @@ public class AuthService {
         ProfileEntity profile = new ProfileEntity(
                 nickname,
                 principal.avatarUrl(),
-                ProfileEntity.STATUS_ACTIVE
+                ProfileStatus.ACTIVE
         );
         ProfileEntity savedProfile = profileRepository.save(profile);
         AuthIdentityEntity identity = new AuthIdentityEntity(
