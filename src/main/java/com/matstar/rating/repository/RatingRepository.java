@@ -1,6 +1,7 @@
 package com.matstar.rating.repository;
 
 import com.matstar.rating.entity.RatingEntity;
+import com.matstar.auth.entity.ProfileStatus;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -41,6 +42,7 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                       and follow.status = :acceptedStatus
                 )
             )
+            and rating.profile.status = :activeStatus
             and not exists (
                 select 1
                 from BlockEntity block
@@ -52,7 +54,8 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     List<RatingEntity> findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(
             @Param("profileId") Long profileId,
             @Param("restaurantId") Long restaurantId,
-            @Param("acceptedStatus") String acceptedStatus
+            @Param("acceptedStatus") String acceptedStatus,
+            @Param("activeStatus") ProfileStatus activeStatus
     );
 
     @Query("""
@@ -80,6 +83,7 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                           and follow.status = :acceptedStatus
                     )
               )
+              and rating.profile.status = :activeStatus
               and not exists (
                     select 1
                     from BlockEntity block
@@ -109,6 +113,7 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             @Param("cursor") Long cursor,
             @Param("scope") String scope,
             @Param("acceptedStatus") String acceptedStatus,
+            @Param("activeStatus") ProfileStatus activeStatus,
             Pageable pageable
     );
 }

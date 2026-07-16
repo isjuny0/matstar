@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -48,6 +49,8 @@ class FriendControllerTest {
 
     @Autowired
     private FollowRepository followRepository;
+
+    private static final String ADMIN_TOKEN = "test-admin-token";
 
     @BeforeEach
     void setUp() {
@@ -121,6 +124,32 @@ class FriendControllerTest {
                 .andExpect(jsonPath("$.content[0].nickname").value(
                         profileRepository.findById(accepter.profileId()).orElseThrow().getNickname()
                 ));
+    }
+
+    @Test
+    @DisplayName("정지된 친구는 친구 목록에서 제외된다")
+    void getFriendsExcludesSuspendedProfiles() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("friend-owner-suspended-token");
+        String token = createInviteToken(inviter.accessToken());
+        AuthSession accepter = loginAndGetSession("friend-accepter-suspended-token");
+
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", accepter.profileId())
+                        .header("X-Admin-Token", ADMIN_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        // when
+        mockMvc.perform(get("/api/follows")
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.length()").value(0));
     }
 
     @Test

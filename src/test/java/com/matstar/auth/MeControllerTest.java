@@ -25,7 +25,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -135,9 +134,10 @@ class MeControllerTest {
         assertThat(reportRepository.count()).isEqualTo(0);
         assertThat(idempotencyRecordRepository.count()).isEqualTo(0);
 
-        assertThatThrownBy(() -> mockMvc.perform(get("/api/ratings/me")
-                        .header("Authorization", "Bearer " + owner.accessToken())))
-                .isInstanceOf(BadCredentialsException.class);
+        mockMvc.perform(get("/api/ratings/me")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
     private void postRating(String accessToken, Long restaurantId, String idempotencyKey) throws Exception {

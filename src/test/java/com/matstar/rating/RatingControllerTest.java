@@ -38,6 +38,8 @@ import java.time.Instant;
 @DisplayName("평점 컨트롤러")
 class RatingControllerTest {
 
+    private static final String ADMIN_TOKEN = "test-admin-token";
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -688,6 +690,53 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("식당별 평점 조회는 정지된 친구 평점을 제외한다")
+    void getRestaurantRatingsExcludesSuspendedFriendRatings() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-list-restaurant-suspended",
+                "정지 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        AuthSession owner = loginAndSession("rating-list-suspended-owner");
+        AuthSession friend = loginAndSession("rating-list-suspended-friend");
+
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+
+        postRating(owner.accessToken(), "rating-list-restaurant-suspended-key-1", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(restaurant.getId()));
+        postRating(friend.accessToken(), "rating-list-restaurant-suspended-key-2", """
+                {
+                  "restaurantId": %d,
+                  "score": 5.0
+                }
+                """.formatted(restaurant.getId()));
+
+        mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", friend.profileId())
+                        .header("X-Admin-Token", ADMIN_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        // when
+        mockMvc.perform(get("/api/ratings/restaurants/{restaurantId}", restaurant.getId())
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.myRating.profileId").value(owner.profileId().intValue()))
+                .andExpect(jsonPath("$.content.friendRatings.length()").value(0));
+    }
+
+    @Test
     @DisplayName("지도 영역 평점 조회는 bbox, scope, minScore를 반영해 식당 단위로 반환한다")
     void getMapRatingsReturnsRestaurantPinsByViewportAndFilter() throws Exception {
         // given
@@ -806,6 +855,60 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.content.items[0].friendRatingCount").value(0))
                 .andExpect(jsonPath("$.content.items[0].averageScore").value(4.5))
                 .andExpect(jsonPath("$.content.nextCursor").value(nullValue()));
+    }
+
+    @Test
+    @DisplayName("지도 영역 평점 조회는 정지된 친구 평점을 제외한다")
+    void getMapRatingsExcludesSuspendedFriendRatings() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-suspended-restaurant",
+                "정지 지도 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        AuthSession owner = loginAndSession("map-rating-suspended-owner");
+        AuthSession friend = loginAndSession("map-rating-suspended-friend");
+
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+
+        postRating(owner.accessToken(), "map-rating-suspended-key-1", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(restaurant.getId()));
+        postRating(friend.accessToken(), "map-rating-suspended-key-2", """
+                {
+                  "restaurantId": %d,
+                  "score": 5.0
+                }
+                """.formatted(restaurant.getId()));
+
+        mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", friend.profileId())
+                        .header("X-Admin-Token", ADMIN_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "126.9700,37.5600,126.9900,37.5800")
+                        .param("scope", "ALL")
+                        .param("minScore", "1.0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.items.length()").value(1))
+                .andExpect(jsonPath("$.content.items[0].restaurantId").value(restaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.items[0].visibleRatingCount").value(1))
+                .andExpect(jsonPath("$.content.items[0].friendRatingCount").value(0))
+                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true));
     }
 
     @Test
@@ -955,7 +1058,7 @@ class RatingControllerTest {
         return loginAndGetSession(externalToken).accessToken();
     }
 
-    private AuthSession loginAndGetSession(String externalToken) throws Exception {
+    private AuthSession loginAndSession(String externalToken) throws Exception {
         SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken, null);
         String responseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -972,6 +1075,10 @@ class RatingControllerTest {
                 content.path("accessToken").asText(),
                 content.path("profile").path("nickname").asText()
         );
+    }
+
+    private AuthSession loginAndGetSession(String externalToken) throws Exception {
+        return loginAndSession(externalToken);
     }
 
     private record AuthSession(Long profileId, String accessToken, String nickname) {
