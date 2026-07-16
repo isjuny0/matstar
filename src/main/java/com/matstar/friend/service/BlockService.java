@@ -24,8 +24,6 @@ public class BlockService {
     public void blockUser(Long blockerId, Long blockedId) {
         validateProfileIds(blockerId, blockedId);
         lockProfilePair(blockerId, blockedId);
-        loadProfile(blockerId);
-        loadProfile(blockedId);
 
         followRepository.deleteByUserIdAndFriendUserId(blockerId, blockedId);
         followRepository.deleteByUserIdAndFriendUserId(blockedId, blockerId);
@@ -47,8 +45,6 @@ public class BlockService {
     public void unblockUser(Long blockerId, Long blockedId) {
         validateProfileIds(blockerId, blockedId);
         lockProfilePair(blockerId, blockedId);
-        loadProfile(blockerId);
-        loadProfile(blockedId);
         blockRepository.deleteByBlockerIdAndBlockedId(blockerId, blockedId);
     }
 
@@ -59,11 +55,6 @@ public class BlockService {
         if (blockerId.equals(blockedId)) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
-    }
-
-    private ProfileEntity loadProfile(Long profileId) {
-        return profileRepository.findById(profileId)
-                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
     }
 
     private ProfileEntity loadProfileForUpdate(Long profileId) {
