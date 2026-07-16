@@ -58,8 +58,8 @@ class FriendControllerTest {
     }
 
     @Test
-    @DisplayName("친구 관계를 해제하면 내 팔로우만 삭제된다")
-    void deleteFriendRelationDeletesOnlyOwnRow() throws Exception {
+    @DisplayName("친구 관계를 해제하면 양방향 관계가 함께 삭제된다")
+    void deleteFriendRelationDeletesBidirectionalRows() throws Exception {
         // given
         AuthSession inviter = loginAndGetSession("friend-owner-token");
         String token = createInviteToken(inviter.accessToken());
@@ -76,16 +76,9 @@ class FriendControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
-        assertThat(followRepository.count()).isEqualTo(1);
+        assertThat(followRepository.count()).isEqualTo(0);
         assertThat(followRepository.existsByUserIdAndFriendUserId(inviter.profileId(), accepter.profileId())).isFalse();
-        assertThat(followRepository.existsByUserIdAndFriendUserId(accepter.profileId(), inviter.profileId())).isTrue();
-
-        mockMvc.perform(get("/api/follows")
-                        .header("Authorization", "Bearer " + accepter.accessToken()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SUCCESS"))
-                .andExpect(jsonPath("$.content.length()").value(1))
-                .andExpect(jsonPath("$.content[0].id").value(inviter.profileId()));
+        assertThat(followRepository.existsByUserIdAndFriendUserId(accepter.profileId(), inviter.profileId())).isFalse();
     }
 
     @Test
