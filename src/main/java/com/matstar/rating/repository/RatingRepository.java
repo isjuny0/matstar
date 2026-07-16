@@ -39,6 +39,12 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                       and follow.status = :acceptedStatus
                 )
             )
+            and not exists (
+                select 1
+                from BlockEntity block
+                where (block.blockerId = :profileId and block.blockedId = rating.profile.id)
+                   or (block.blockerId = rating.profile.id and block.blockedId = :profileId)
+            )
             order by rating.visitedAt desc, rating.id desc
             """)
     List<RatingEntity> findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(
@@ -71,6 +77,12 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                           and follow.friendUserId = rating.profile.id
                           and follow.status = :acceptedStatus
                     )
+              )
+              and not exists (
+                    select 1
+                    from BlockEntity block
+                    where (block.blockerId = :profileId and block.blockedId = rating.profile.id)
+                       or (block.blockerId = rating.profile.id and block.blockedId = :profileId)
               )
               and (
                     :scope = 'ALL'

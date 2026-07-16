@@ -1,0 +1,230 @@
+package com.matstar.friend;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matstar.auth.api.dto.SocialLoginRequest;
+import com.matstar.auth.domain.AuthProvider;
+import com.matstar.auth.entity.ProfileEntity;
+import com.matstar.auth.repository.AuthIdentityRepository;
+import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.friend.repository.BlockRepository;
+import com.matstar.friend.repository.FollowRepository;
+import com.matstar.friend.repository.InviteLinkRepository;
+import com.matstar.rating.repository.IdempotencyRecordRepository;
+import com.matstar.rating.repository.RatingRepository;
+import com.matstar.restaurant.entity.RestaurantEntity;
+import com.matstar.restaurant.repository.RestaurantRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DisplayName("차단 컨트롤러")
+class BlockControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private ProfileRepository profileRepository;
+
+    @Autowired
+    private AuthIdentityRepository authIdentityRepository;
+
+    @Autowired
+    private InviteLinkRepository inviteLinkRepository;
+
+    @Autowired
+    private FollowRepository followRepository;
+
+    @Autowired
+    private BlockRepository blockRepository;
+
+    @Autowired
+    private RatingRepository ratingRepository;
+
+    @Autowired
+    private IdempotencyRecordRepository idempotencyRecordRepository;
+
+    @Autowired
+    private RestaurantRepository restaurantRepository;
+
+    @BeforeEach
+    void setUp() {
+        ratingRepository.deleteAll();
+        blockRepository.deleteAll();
+        followRepository.deleteAll();
+        inviteLinkRepository.deleteAll();
+        idempotencyRecordRepository.deleteAll();
+        authIdentityRepository.deleteAll();
+        profileRepository.deleteAll();
+        restaurantRepository.deleteAll();
+    }
+
+    @Test
+    @DisplayName("차단하면 친구 관계가 삭제되고 다시 수락할 수 없다")
+    void blockUserRemovesFriendRelationAndPreventsInviteAcceptance() throws Exception {
+        // given
+        AuthSession blocker = loginAndGetSession("friend-blocker-token");
+        AuthSession blocked = loginAndGetSession("friend-blocked-token");
+        String inviteToken = createInviteToken(blocker.accessToken());
+
+        mockMvc.perform(post("/api/invites/{token}/accept", inviteToken)
+                        .header("Authorization", "Bearer " + blocked.accessToken()))
+                .andExpect(status().isOk());
+
+        // when
+        mockMvc.perform(post("/api/blocks/{userId}", blocked.profileId())
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(followRepository.count()).isZero();
+        assertThat(blockRepository.existsByBlockerIdAndBlockedId(blocker.profileId(), blocked.profileId())).isTrue();
+
+        mockMvc.perform(post("/api/invites/{token}/accept", inviteToken)
+                        .header("Authorization", "Bearer " + blocked.accessToken()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    @DisplayName("차단 해제하면 차단 관계가 삭제된다")
+    void unblockUserRemovesBlockRelation() throws Exception {
+        // given
+        AuthSession blocker = loginAndGetSession("friend-block-unblock-token");
+        AuthSession blocked = loginAndGetSession("friend-block-unblock-target");
+
+        mockMvc.perform(post("/api/blocks/{userId}", blocked.profileId())
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                .andExpect(status().isOk());
+
+        // when
+        mockMvc.perform(delete("/api/blocks/{userId}", blocked.profileId())
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(blockRepository.existsByBlockerIdAndBlockedId(blocker.profileId(), blocked.profileId())).isFalse();
+    }
+
+    @Test
+    @DisplayName("차단된 사용자의 평점은 식당 목록과 지도 핀에서 보이지 않는다")
+    void blockHidesBlockedRatingsFromRestaurantAndMapQueries() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "block-restaurant-1",
+                "차단 검증 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        AuthSession blocker = loginAndGetSession("friend-block-view-owner");
+        AuthSession blocked = loginAndGetSession("friend-block-view-target");
+        String inviteToken = createInviteToken(blocker.accessToken());
+
+        mockMvc.perform(post("/api/invites/{token}/accept", inviteToken)
+                        .header("Authorization", "Bearer " + blocked.accessToken()))
+                .andExpect(status().isOk());
+
+        ratingRepository.save(new com.matstar.rating.entity.RatingEntity(
+                profileRepository.findById(blocker.profileId()).orElseThrow(),
+                restaurant,
+                BigDecimal.valueOf(4.0),
+                "내 평점",
+                Instant.now()
+        ));
+        ratingRepository.save(new com.matstar.rating.entity.RatingEntity(
+                profileRepository.findById(blocked.profileId()).orElseThrow(),
+                restaurant,
+                BigDecimal.valueOf(5.0),
+                "차단 대상 평점",
+                Instant.now()
+        ));
+
+        mockMvc.perform(post("/api/blocks/{userId}", blocked.profileId())
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                .andExpect(status().isOk());
+
+        // when
+        mockMvc.perform(get("/api/ratings/restaurants/{restaurantId}", restaurant.getId())
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.myRating.profileId").value(blocker.profileId().intValue()))
+                .andExpect(jsonPath("$.content.friendRatings.length()").value(0));
+
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + blocker.accessToken())
+                        .param("bbox", "126.9700,37.5600,126.9900,37.5800")
+                        .param("scope", "ALL")
+                        .param("minScore", "1.0")
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.items.length()").value(1))
+                .andExpect(jsonPath("$.content.items[0].restaurantId").value(restaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.items[0].visibleRatingCount").value(1))
+                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true))
+                .andExpect(jsonPath("$.content.items[0].friendRatingCount").value(0));
+    }
+
+    private String createInviteToken(String accessToken) throws Exception {
+        String responseBody = mockMvc.perform(post("/api/invites")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        return objectMapper.readTree(responseBody)
+                .path("content")
+                .path("token")
+                .asText();
+    }
+
+    private AuthSession loginAndGetSession(String externalToken) throws Exception {
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken, null);
+
+        String responseBody = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode content = objectMapper.readTree(responseBody).path("content");
+        return new AuthSession(
+                content.path("profile").path("id").asLong(),
+                content.path("accessToken").asText()
+        );
+    }
+
+    private record AuthSession(Long profileId, String accessToken) {
+    }
+}

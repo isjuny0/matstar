@@ -4,6 +4,7 @@ import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.friend.api.dto.FriendResponse;
 import com.matstar.friend.api.dto.InviteLinkResponse;
+import com.matstar.friend.repository.BlockRepository;
 import com.matstar.friend.entity.FollowEntity;
 import com.matstar.friend.entity.InviteLinkEntity;
 import com.matstar.friend.repository.FollowRepository;
@@ -33,6 +34,7 @@ public class FriendConnectionService {
     private final ProfileRepository profileRepository;
     private final InviteLinkRepository inviteLinkRepository;
     private final FollowRepository followRepository;
+    private final BlockRepository blockRepository;
 
     @Transactional
     public InviteLinkResponse createInviteLink(Long inviterProfileId) {
@@ -66,6 +68,10 @@ public class FriendConnectionService {
         }
 
         lockFriendPair(inviterProfileId, accepterProfile.getId());
+
+        if (blockRepository.existsBetween(inviterProfileId, accepterProfile.getId())) {
+            throw new ApiException(GlobalErrorCode.FORBIDDEN);
+        }
 
         if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
             return;
