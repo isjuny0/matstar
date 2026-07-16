@@ -30,6 +30,7 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -39,6 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @DisplayName("차단 컨트롤러")
 class BlockControllerTest {
+
+    private static final String ADMIN_TOKEN = "test-admin-token";
 
     @Autowired
     private MockMvc mockMvc;
@@ -156,6 +159,37 @@ class BlockControllerTest {
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].id").value(secondBlocked.profileId().intValue()))
                 .andExpect(jsonPath("$.content[1].id").value(firstBlocked.profileId().intValue()));
+    }
+
+    @Test
+    @DisplayName("차단 목록은 정지된 프로필을 제외한다")
+    void getBlockedProfilesExcludesSuspendedProfiles() throws Exception {
+        // given
+        AuthSession blocker = loginAndGetSession("friend-block-list-suspended-owner");
+        AuthSession activeBlocked = loginAndGetSession("friend-block-list-suspended-target-1");
+        AuthSession suspendedBlocked = loginAndGetSession("friend-block-list-suspended-target-2");
+
+        mockMvc.perform(post("/api/blocks/{userId}", activeBlocked.profileId())
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/blocks/{userId}", suspendedBlocked.profileId())
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", suspendedBlocked.profileId())
+                        .header("X-Admin-Token", ADMIN_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        // when
+        mockMvc.perform(get("/api/blocks")
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(activeBlocked.profileId().intValue()));
     }
 
     @Test

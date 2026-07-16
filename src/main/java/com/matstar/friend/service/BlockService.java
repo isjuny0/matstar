@@ -64,7 +64,7 @@ public class BlockService {
 
         return blocks.stream()
                 .map(block -> profileById.get(block.getBlockedId()))
-                .filter(profile -> profile != null)
+                .filter(profile -> profile != null && profile.isActive())
                 .map(profile -> new BlockedProfileResponse(profile.getId(), profile.getNickname(), profile.getAvatarUrl()))
                 .toList();
     }
