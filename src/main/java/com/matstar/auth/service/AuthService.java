@@ -53,6 +53,9 @@ public class AuthService {
         AuthIdentityEntity identity = existingIdentity.orElseGet(() -> createIdentity(provider, principal, requestedNickname));
 
         ProfileEntity profile = identity.getProfile();
+        if (!profile.isActive()) {
+            throw new ApiException(GlobalErrorCode.FORBIDDEN);
+        }
         String accessToken = jwtTokenService.createAccessToken(profile, provider, principal);
         return new AuthLoginResponse(
                 accessToken,
@@ -68,7 +71,7 @@ public class AuthService {
         ProfileEntity profile = new ProfileEntity(
                 nickname,
                 principal.avatarUrl(),
-                "ACTIVE"
+                ProfileEntity.STATUS_ACTIVE
         );
         ProfileEntity savedProfile = profileRepository.save(profile);
         AuthIdentityEntity identity = new AuthIdentityEntity(

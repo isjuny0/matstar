@@ -97,7 +97,7 @@ public class JwtTokenService {
             String nickname = resolveStringClaim(payload.get("nickname"));
             ProfileEntity profile = profileRepository.findById(profileId)
                     .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
-            if (!"ACTIVE".equals(profile.getStatus())) {
+            if (!profile.isActive()) {
                 throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
             }
             return new AuthenticatedProfile(profileId, provider, nickname);

@@ -20,6 +20,9 @@ import java.time.Instant;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ProfileEntity {
 
+    public static final String STATUS_ACTIVE = "ACTIVE";
+    public static final String STATUS_SUSPENDED = "SUSPENDED";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -49,7 +52,7 @@ public class ProfileEntity {
     void prePersist() {
         Instant now = Instant.now();
         if (status == null) {
-            status = "ACTIVE";
+            status = STATUS_ACTIVE;
         }
         createdAt = now;
         updatedAt = now;
@@ -58,5 +61,17 @@ public class ProfileEntity {
     @PreUpdate
     void preUpdate() {
         updatedAt = Instant.now();
+    }
+
+    public boolean isActive() {
+        return STATUS_ACTIVE.equals(status);
+    }
+
+    public void suspend() {
+        status = STATUS_SUSPENDED;
+    }
+
+    public void activate() {
+        status = STATUS_ACTIVE;
     }
 }
