@@ -73,6 +73,10 @@ public class FriendConnectionService {
             throw new ApiException(GlobalErrorCode.FORBIDDEN);
         }
 
+        if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
+            return;
+        }
+
         Instant now = Instant.now();
         if (inviteLink.isRevoked()) {
             throw new ApiException(GlobalErrorCode.INVITE_LINK_REVOKED);
@@ -82,9 +86,6 @@ public class FriendConnectionService {
         }
         if (inviteLink.isExhausted()) {
             throw new ApiException(GlobalErrorCode.INVITE_LINK_EXHAUSTED);
-        }
-        if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
-            return;
         }
 
         try {
