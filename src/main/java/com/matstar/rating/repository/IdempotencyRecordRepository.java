@@ -11,5 +11,7 @@ public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRe
 
     Optional<IdempotencyRecordEntity> findByIdUserIdAndIdIdempotencyKey(Long userId, String idempotencyKey);
 
+    long deleteByIdUserId(Long userId);
+
     long deleteByExpiresAtBefore(Instant expiresAt);
 }

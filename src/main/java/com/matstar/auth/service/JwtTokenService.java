@@ -6,6 +6,7 @@ import com.matstar.auth.config.AuthProperties;
 import com.matstar.auth.domain.AuthenticatedProfile;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.domain.SocialPrincipal;
+import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
@@ -33,6 +34,7 @@ public class JwtTokenService {
 
     private final AuthProperties authProperties;
     private final ObjectMapper objectMapper;
+    private final ProfileRepository profileRepository;
 
     public String createAccessToken(ProfileEntity profile, AuthProvider provider, SocialPrincipal principal) {
         Instant issuedAt = Instant.now();
@@ -93,6 +95,11 @@ public class JwtTokenService {
             Long profileId = resolveLongClaim(payload.get("profile_id"));
             String provider = resolveStringClaim(payload.get("provider"));
             String nickname = resolveStringClaim(payload.get("nickname"));
+            ProfileEntity profile = profileRepository.findById(profileId)
+                    .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
+            if (!"ACTIVE".equals(profile.getStatus())) {
+                throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
+            }
             return new AuthenticatedProfile(profileId, provider, nickname);
         } catch (ApiException ex) {
             throw ex;

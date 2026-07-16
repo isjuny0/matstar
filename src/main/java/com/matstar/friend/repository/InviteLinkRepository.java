@@ -15,6 +15,8 @@ public interface InviteLinkRepository extends JpaRepository<InviteLinkEntity, Lo
 
     boolean existsByToken(String token);
 
+    void deleteByInviterId(Long inviterId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select inviteLink from InviteLinkEntity inviteLink where inviteLink.token = :token")
     Optional<InviteLinkEntity> findByTokenForUpdate(@Param("token") String token);

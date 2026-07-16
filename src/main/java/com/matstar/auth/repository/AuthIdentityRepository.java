@@ -8,4 +8,6 @@ import java.util.Optional;
 public interface AuthIdentityRepository extends JpaRepository<AuthIdentityEntity, Long> {
 
     Optional<AuthIdentityEntity> findByProviderAndProviderSubject(String provider, String providerSubject);
+
+    void deleteByProfileId(Long profileId);
 }
