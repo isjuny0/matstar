@@ -29,6 +29,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -127,6 +128,13 @@ class InviteControllerTest {
                         .header("Authorization", "Bearer " + accepter.accessToken()))
                 .andExpect(status().isOk());
 
+        assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isEqualTo(1);
+
+        jdbcTemplate.update(
+                "update invite_links set use_count = max_uses where token = ?",
+                token
+        );
+
         mockMvc.perform(post("/api/invites/{token}/accept", token)
                         .header("Authorization", "Bearer " + accepter.accessToken()))
                 // then
@@ -134,7 +142,82 @@ class InviteControllerTest {
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
         assertThat(followRepository.count()).isEqualTo(2);
-        assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isEqualTo(1);
+        assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("이미 연결된 상태면 초대 링크가 만료되어도 재수락은 성공한다")
+    void acceptInviteLinkReturnsSuccessWhenAlreadyConnectedEvenIfExpired() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-owner-token");
+        String token = createInviteToken(inviter.accessToken());
+        AuthSession accepter = loginAndGetSession("invite-friend-token");
+
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                .andExpect(status().isOk());
+
+        jdbcTemplate.update(
+                "update invite_links set expires_at = ? where token = ?",
+                Timestamp.from(Instant.now().minusSeconds(1)),
+                token
+        );
+
+        // when
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+    }
+
+    @Test
+    @DisplayName("이미 연결된 상태면 초대 링크가 철회되어도 재수락은 성공한다")
+    void acceptInviteLinkReturnsSuccessWhenAlreadyConnectedEvenIfRevoked() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-owner-token");
+        String token = createInviteToken(inviter.accessToken());
+        AuthSession accepter = loginAndGetSession("invite-friend-token");
+
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/invites/{token}", token)
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                .andExpect(status().isOk());
+
+        // when
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+    }
+
+    @Test
+    @DisplayName("이미 연결된 상태면 초대 링크가 최대 사용 횟수를 초과해도 재수락은 성공한다")
+    void acceptInviteLinkReturnsSuccessWhenAlreadyConnectedEvenIfExhausted() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-owner-token");
+        String token = createInviteToken(inviter.accessToken());
+        AuthSession accepter = loginAndGetSession("invite-friend-token");
+
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                .andExpect(status().isOk());
+
+        jdbcTemplate.update(
+                "update invite_links set use_count = max_uses where token = ?",
+                token
+        );
+
+        // when
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
     }
 
     @Test
@@ -251,6 +334,29 @@ class InviteControllerTest {
                 // then
                 .andExpect(status().isGone())
                 .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVITE_LINK_EXHAUSTED.getErrorCode()));
+    }
+
+    @Test
+    @DisplayName("초대 링크를 철회하면 이후 수락할 수 없다")
+    void revokeInviteLinkMakesTokenUnusable() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-owner-token");
+        String token = createInviteToken(inviter.accessToken());
+        AuthSession accepter = loginAndGetSession("invite-friend-token");
+
+        // when
+        mockMvc.perform(delete("/api/invites/{token}", token)
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(inviteLinkRepository.findByToken(token).orElseThrow().isRevoked()).isTrue();
+
+        mockMvc.perform(post("/api/invites/{token}/accept", token)
+                        .header("Authorization", "Bearer " + accepter.accessToken()))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVITE_LINK_REVOKED.getErrorCode()));
     }
 
     private String createInviteToken(String accessToken) throws Exception {
