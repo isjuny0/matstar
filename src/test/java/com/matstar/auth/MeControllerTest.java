@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -74,10 +75,14 @@ class MeControllerTest {
     @Autowired
     private RestaurantRepository restaurantRepository;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @BeforeEach
     void setUp() {
         reportRepository.deleteAll();
         ratingRepository.deleteAll();
+        jdbcTemplate.execute("delete from blocks");
         followRepository.deleteAll();
         inviteLinkRepository.deleteAll();
         idempotencyRecordRepository.deleteAll();
@@ -109,6 +114,11 @@ class MeControllerTest {
 
         postRating(owner.accessToken(), restaurant.getId(), "rating-account-delete-key");
         createReport(owner.accessToken(), friend.profileId());
+        jdbcTemplate.update(
+                "insert into blocks (blocker_id, blocked_id, created_at) values (?, ?, current_timestamp), (?, ?, current_timestamp)",
+                owner.profileId(), friend.profileId(),
+                friend.profileId(), owner.profileId()
+        );
 
         // when
         mockMvc.perform(delete("/api/me")
