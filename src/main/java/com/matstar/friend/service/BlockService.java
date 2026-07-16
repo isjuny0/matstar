@@ -46,6 +46,7 @@ public class BlockService {
     @Transactional
     public void unblockUser(Long blockerId, Long blockedId) {
         validateProfileIds(blockerId, blockedId);
+        lockProfilePair(blockerId, blockedId);
         loadProfile(blockerId);
         loadProfile(blockedId);
         blockRepository.deleteByBlockerIdAndBlockedId(blockerId, blockedId);
