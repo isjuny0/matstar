@@ -6,6 +6,7 @@ import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.auth.entity.RefreshTokenEntity;
 import com.matstar.auth.repository.RefreshTokenRepository;
+import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.auth.config.AuthProperties;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
@@ -29,6 +30,7 @@ public class RefreshTokenService {
 
     private final AuthProperties authProperties;
     private final JwtTokenService jwtTokenService;
+    private final ProfileRepository profileRepository;
     private final RefreshTokenRepository refreshTokenRepository;
 
     @Transactional
@@ -40,12 +42,18 @@ public class RefreshTokenService {
 
     @Transactional
     public AuthLoginResponse refresh(String presentedRefreshToken) {
-        RefreshTokenEntity refreshToken = loadActiveRefreshToken(presentedRefreshToken);
-        ProfileEntity profile = refreshToken.getProfile();
+        String tokenHash = hash(presentedRefreshToken);
+        RefreshTokenEntity refreshToken = refreshTokenRepository.findByTokenHash(tokenHash)
+                .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
+
+        Long profileId = refreshToken.getProfile().getId();
+        ProfileEntity profile = profileRepository.findByIdForUpdate(profileId)
+                .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
         if (!profile.isActive()) {
             throw new ApiException(GlobalErrorCode.FORBIDDEN);
         }
 
+        refreshToken = loadActiveRefreshTokenForUpdate(tokenHash);
         AuthProvider provider = AuthProvider.from(refreshToken.getProvider());
         refreshToken.revoke(Instant.now());
 
@@ -99,8 +107,7 @@ public class RefreshTokenService {
         return rawToken;
     }
 
-    private RefreshTokenEntity loadActiveRefreshToken(String presentedRefreshToken) {
-        String tokenHash = hash(presentedRefreshToken);
+    private RefreshTokenEntity loadActiveRefreshTokenForUpdate(String tokenHash) {
         RefreshTokenEntity refreshToken = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
         Instant now = Instant.now();
