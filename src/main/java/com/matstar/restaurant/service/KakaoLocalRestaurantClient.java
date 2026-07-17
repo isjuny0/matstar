@@ -94,6 +94,7 @@ public class KakaoLocalRestaurantClient {
                             document.placeName(),
                             document.categoryName(),
                             firstNonBlank(document.roadAddressName(), document.addressName()),
+                            document.addressName(),
                             parseDouble(document.y()),
                             parseDouble(document.x())
                     ))

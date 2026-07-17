@@ -976,7 +976,8 @@ class RatingControllerTest {
                 "map-rating-region-1",
                 "행정동 식당",
                 "한식",
-                "부산 수영구 광안동 123-4",
+                "부산 남구 용소로 34번길 17",
+                "부산 남구 대연동 123-4",
                 35.1532,
                 129.1187
         ));
@@ -998,8 +999,8 @@ class RatingControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.items.length()").value(1))
-                .andExpect(jsonPath("$.content.items[0].address").value("부산 수영구 광안동 123-4"))
-                .andExpect(jsonPath("$.content.items[0].regionKey").value("부산광역시 > 수영구 > 광안동"));
+                .andExpect(jsonPath("$.content.items[0].address").value("부산 남구 용소로 34번길 17"))
+                .andExpect(jsonPath("$.content.items[0].regionKey").value("부산광역시 > 남구 > 대연동"));
     }
 
     @Test

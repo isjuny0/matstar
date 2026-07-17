@@ -361,13 +361,14 @@ public class RatingService {
                 ? null
                 : BigDecimal.valueOf(pinView.getAverageScore()).setScale(1, RoundingMode.HALF_UP);
         String address = normalizeAddress(pinView.getAddress());
+        String cadastralAddress = normalizeAddress(pinView.getCadastralAddress());
 
         return new MapRatingPinResponse(
                 pinView.getRestaurantId(),
                 pinView.getName(),
                 pinView.getCategory(),
                 address,
-                resolveRegionKey(address),
+                resolveRegionKey(firstNonBlank(cadastralAddress, address)),
                 pinView.getLatitude(),
                 pinView.getLongitude(),
                 visibleRatingCount,
@@ -431,6 +432,13 @@ public class RatingService {
             return null;
         }
         return address.trim();
+    }
+
+    private String firstNonBlank(String first, String second) {
+        if (StringUtils.hasText(first)) {
+            return first;
+        }
+        return second;
     }
 
     private String resolveRegionKey(String address) {

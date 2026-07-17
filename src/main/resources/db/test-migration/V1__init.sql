@@ -28,6 +28,7 @@ CREATE TABLE restaurants (
     name VARCHAR(150) NOT NULL,
     category VARCHAR(80),
     address VARCHAR(300),
+    cadastral_address VARCHAR(300),
     latitude DOUBLE PRECISION NOT NULL,
     longitude DOUBLE PRECISION NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

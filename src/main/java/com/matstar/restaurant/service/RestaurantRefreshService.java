@@ -31,6 +31,7 @@ public class RestaurantRefreshService {
                         fetchedRestaurant.getName(),
                         fetchedRestaurant.getCategory(),
                         fetchedRestaurant.getAddress(),
+                        fetchedRestaurant.getCadastralAddress(),
                         fetchedRestaurant.getLatitude(),
                         fetchedRestaurant.getLongitude()
                 );
