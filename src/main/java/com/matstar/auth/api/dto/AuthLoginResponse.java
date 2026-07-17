@@ -7,6 +7,7 @@ public record AuthLoginResponse(
         String tokenType,
         Instant expiresAt,
         boolean createdProfile,
-        AuthProfileResponse profile
+        AuthProfileResponse profile,
+        String refreshToken
 ) {
 }

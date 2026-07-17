@@ -9,6 +9,7 @@ public record AuthProperties(
         String jwtSecret,
         String issuer,
         Duration tokenTtl,
+        Duration refreshTokenTtl,
         String appleClientId
 ) {
 }

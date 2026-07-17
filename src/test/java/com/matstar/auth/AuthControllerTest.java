@@ -1,7 +1,9 @@
 package com.matstar.auth;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.matstar.auth.api.dto.SocialLoginRequest;
+import com.matstar.auth.api.dto.RefreshTokenRequest;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;
@@ -58,6 +60,7 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.accessToken").exists())
+                .andExpect(jsonPath("$.content.refreshToken").exists())
                 .andExpect(jsonPath("$.content.createdProfile").value(true))
                 .andExpect(jsonPath("$.content.profile.nickname").value(org.hamcrest.Matchers.startsWith("kakao_")));
 
@@ -83,7 +86,8 @@ class AuthControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 // then
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.createdProfile").value(false));
+                .andExpect(jsonPath("$.content.createdProfile").value(false))
+                .andExpect(jsonPath("$.content.refreshToken").exists());
 
         assertThat(profileRepository.findAll().get(0).getNickname()).isEqualTo("애플유저");
         assertThat(profileRepository.count()).isEqualTo(1);
@@ -154,5 +158,66 @@ class AuthControllerTest {
                 // then
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("refresh token으로 access token을 재발급한다")
+    void refreshTokenIssuesNewAccessToken() throws Exception {
+        // given
+        AuthSession session = loginAndGetSession("kakao-token-refresh");
+
+        // when
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.accessToken").exists())
+                .andExpect(jsonPath("$.content.refreshToken").exists())
+                .andExpect(jsonPath("$.content.profile.id").value(session.profileId()));
+    }
+
+    @Test
+    @DisplayName("로그아웃하면 refresh token은 다시 사용할 수 없다")
+    void logoutRevokesRefreshToken() throws Exception {
+        // given
+        AuthSession session = loginAndGetSession("kakao-token-logout");
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        // when
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                // then
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    private AuthSession loginAndGetSession(String externalToken) throws Exception {
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken, null);
+
+        String responseBody = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode content = objectMapper.readTree(responseBody).path("content");
+        return new AuthSession(
+                content.path("profile").path("id").asLong(),
+                content.path("accessToken").asText(),
+                content.path("refreshToken").asText()
+        );
+    }
+
+    private record AuthSession(Long profileId, String accessToken, String refreshToken) {
     }
 }

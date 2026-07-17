@@ -32,7 +32,8 @@ matstar:
   auth:
     jwt-secret: ${AUTH_JWT_SECRET}
     issuer: ${AUTH_JWT_ISSUER}
-    token-ttl: ${AUTH_JWT_TTL}
+    token-ttl: ${AUTH_JWT_TTL:1h}
+    refresh-token-ttl: ${AUTH_REFRESH_TTL:30d}
     apple-client-id: ${APPLE_CLIENT_ID}
   admin:
     token: ${ADMIN_API_TOKEN}

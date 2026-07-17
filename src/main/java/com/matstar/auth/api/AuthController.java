@@ -1,8 +1,10 @@
 package com.matstar.auth.api;
 
 import com.matstar.auth.api.dto.AuthLoginResponse;
+import com.matstar.auth.api.dto.RefreshTokenRequest;
 import com.matstar.auth.api.dto.SocialLoginRequest;
 import com.matstar.auth.service.AuthService;
+import com.matstar.auth.service.RefreshTokenService;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import jakarta.validation.Valid;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final RefreshTokenService refreshTokenService;
 
     @PostMapping("/login")
     public ResponseDto<AuthLoginResponse> login(@Valid @RequestBody SocialLoginRequest request) {
@@ -25,5 +28,19 @@ public class AuthController {
                 SuccessMessage.OPERATION_SUCCESS,
                 authService.login(request.provider(), request.externalToken(), request.nickname())
         );
+    }
+
+    @PostMapping("/refresh")
+    public ResponseDto<AuthLoginResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseDto.ofSuccess(
+                SuccessMessage.OPERATION_SUCCESS,
+                refreshTokenService.refresh(request.refreshToken())
+        );
+    }
+
+    @PostMapping("/logout")
+    public ResponseDto<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        refreshTokenService.revoke(request.refreshToken());
+        return ResponseDto.ofSuccess(SuccessMessage.OPERATION_SUCCESS);
     }
 }
