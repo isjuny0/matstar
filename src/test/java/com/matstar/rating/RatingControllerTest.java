@@ -968,6 +968,41 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("지도 영역 평점 조회는 주소와 regionKey를 함께 반환한다")
+    void getMapRatingsReturnsAddressAndRegionKey() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-region-1",
+                "행정동 식당",
+                "한식",
+                "부산 수영구 광안동 123-4",
+                35.1532,
+                129.1187
+        ));
+        AuthSession owner = loginAndGetSession("map-rating-region-owner");
+        postRating(owner.accessToken(), "map-rating-region-key-1", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.5
+                }
+                """.formatted(restaurant.getId()));
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "129.1100,35.1500,129.1300,35.1600")
+                        .param("scope", "ALL")
+                        .param("minScore", "1.0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.items.length()").value(1))
+                .andExpect(jsonPath("$.content.items[0].address").value("부산 수영구 광안동 123-4"))
+                .andExpect(jsonPath("$.content.items[0].regionKey").value("부산광역시 > 수영구 > 광안동"));
+    }
+
+    @Test
     @DisplayName("지도 영역 평점 조회는 잘못된 bbox를 거부한다")
     void getMapRatingsRejectsMalformedBbox() throws Exception {
         // given

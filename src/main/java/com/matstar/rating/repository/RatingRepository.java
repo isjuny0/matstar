@@ -63,6 +63,7 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                 rating.restaurant.id as restaurantId,
                 rating.restaurant.name as name,
                 rating.restaurant.category as category,
+                rating.restaurant.address as address,
                 rating.restaurant.latitude as latitude,
                 rating.restaurant.longitude as longitude,
                 count(rating.id) as visibleRatingCount,
@@ -99,6 +100,7 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                 rating.restaurant.id,
                 rating.restaurant.name,
                 rating.restaurant.category,
+                rating.restaurant.address,
                 rating.restaurant.latitude,
                 rating.restaurant.longitude
             order by rating.restaurant.id asc
