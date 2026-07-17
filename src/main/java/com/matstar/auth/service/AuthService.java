@@ -57,11 +57,11 @@ public class AuthService {
         if (!profile.isActive()) {
             throw new ApiException(GlobalErrorCode.FORBIDDEN);
         }
-        String accessToken = jwtTokenService.createAccessToken(profile, provider, principal);
+        JwtTokenService.AccessToken accessToken = jwtTokenService.createAccessToken(profile, provider);
         return new AuthLoginResponse(
-                accessToken,
+                accessToken.value(),
                 "Bearer",
-                jwtTokenService.calculateExpirationAt(),
+                accessToken.expiresAt(),
                 createdProfile,
                 new AuthProfileResponse(profile.getId(), profile.getNickname(), profile.getAvatarUrl())
         );
