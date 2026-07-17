@@ -15,6 +15,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity
 
     Optional<RefreshTokenEntity> findByTokenHash(String tokenHash);
 
+    long countByProfileIdAndRevokedAtIsNull(Long profileId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select token from RefreshTokenEntity token where token.tokenHash = :tokenHash")
     Optional<RefreshTokenEntity> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);

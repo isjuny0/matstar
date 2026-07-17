@@ -7,6 +7,7 @@ import com.matstar.auth.api.dto.RefreshTokenRequest;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.auth.repository.RefreshTokenRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,9 @@ class AuthControllerTest {
 
     @Autowired
     private AuthIdentityRepository authIdentityRepository;
+
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
 
     @BeforeEach
     void setUp() {
@@ -92,6 +96,8 @@ class AuthControllerTest {
         assertThat(profileRepository.findAll().get(0).getNickname()).isEqualTo("애플유저");
         assertThat(profileRepository.count()).isEqualTo(1);
         assertThat(authIdentityRepository.count()).isEqualTo(1);
+        assertThat(refreshTokenRepository.countByProfileIdAndRevokedAtIsNull(profileRepository.findAll().get(0).getId()))
+                .isEqualTo(1);
     }
 
     @Test
@@ -176,6 +182,8 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.content.accessToken").exists())
                 .andExpect(jsonPath("$.content.refreshToken").exists())
                 .andExpect(jsonPath("$.content.profile.id").value(session.profileId()));
+
+        assertThat(refreshTokenRepository.countByProfileIdAndRevokedAtIsNull(session.profileId())).isEqualTo(1);
     }
 
     @Test
