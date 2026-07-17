@@ -2,6 +2,7 @@ package com.matstar.auth;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matstar.auth.api.dto.RefreshTokenRequest;
 import com.matstar.auth.api.dto.SocialLoginRequest;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
@@ -138,6 +139,12 @@ class MeControllerTest {
                         .header("Authorization", "Bearer " + owner.accessToken()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(owner.refreshToken()))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
     private void postRating(String accessToken, Long restaurantId, String idempotencyKey) throws Exception {
@@ -187,10 +194,11 @@ class MeControllerTest {
         JsonNode content = objectMapper.readTree(responseBody).path("content");
         return new AuthSession(
                 content.path("profile").path("id").asLong(),
-                content.path("accessToken").asText()
+                content.path("accessToken").asText(),
+                content.path("refreshToken").asText()
         );
     }
 
-    private record AuthSession(Long profileId, String accessToken) {
+    private record AuthSession(Long profileId, String accessToken, String refreshToken) {
     }
 }

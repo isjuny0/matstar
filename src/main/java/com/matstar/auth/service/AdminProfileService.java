@@ -15,12 +15,14 @@ public class AdminProfileService {
 
     private final AdminProperties adminProperties;
     private final ProfileRepository profileRepository;
+    private final RefreshTokenService refreshTokenService;
 
     @Transactional
     public void suspendProfile(String adminToken, Long profileId) {
         verifyAdminToken(adminToken);
         ProfileEntity profile = loadProfileForUpdate(profileId);
         profile.suspend();
+        refreshTokenService.revokeByProfileId(profileId);
     }
 
     @Transactional
