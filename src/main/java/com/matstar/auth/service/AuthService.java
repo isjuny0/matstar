@@ -29,7 +29,7 @@ public class AuthService {
     private final List<SocialTokenVerifier> socialTokenVerifiers;
     private final ProfileRepository profileRepository;
     private final AuthIdentityRepository authIdentityRepository;
-    private final JwtTokenService jwtTokenService;
+    private final RefreshTokenService refreshTokenService;
     private Map<AuthProvider, SocialTokenVerifier> tokenVerifiers;
 
     @PostConstruct
@@ -57,14 +57,7 @@ public class AuthService {
         if (!profile.isActive()) {
             throw new ApiException(GlobalErrorCode.FORBIDDEN);
         }
-        String accessToken = jwtTokenService.createAccessToken(profile, provider, principal);
-        return new AuthLoginResponse(
-                accessToken,
-                "Bearer",
-                jwtTokenService.calculateExpirationAt(),
-                createdProfile,
-                new AuthProfileResponse(profile.getId(), profile.getNickname(), profile.getAvatarUrl())
-        );
+        return refreshTokenService.issueLoginResponse(profile, provider, createdProfile);
     }
 
     private AuthIdentityEntity createIdentity(AuthProvider provider, SocialPrincipal principal, String requestedNickname) {

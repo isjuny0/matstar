@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.config.AuthProperties;
 import com.matstar.auth.domain.AuthenticatedProfile;
 import com.matstar.auth.domain.AuthProvider;
-import com.matstar.auth.domain.SocialPrincipal;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.global.exception.ApiException;
@@ -36,7 +35,7 @@ public class JwtTokenService {
     private final ObjectMapper objectMapper;
     private final ProfileRepository profileRepository;
 
-    public String createAccessToken(ProfileEntity profile, AuthProvider provider, SocialPrincipal principal) {
+    public AccessToken createAccessToken(ProfileEntity profile, AuthProvider provider) {
         Instant issuedAt = Instant.now();
         Instant expiresAt = issuedAt.plus(resolveTokenTtl());
 
@@ -52,28 +51,16 @@ public class JwtTokenService {
         payload.put("exp", expiresAt.getEpochSecond());
         payload.put("profile_id", profile.getId());
         payload.put("provider", provider.name());
-        payload.put("provider_subject", principal.subject());
-        payload.put("nickname", profile.getNickname());
-        if (principal.email() != null && !principal.email().isBlank()) {
-            payload.put("email", principal.email());
-        }
-        if (principal.avatarUrl() != null && !principal.avatarUrl().isBlank()) {
-            payload.put("avatar_url", principal.avatarUrl());
-        }
 
         try {
             String encodedHeader = encode(objectMapper.writeValueAsBytes(header));
             String encodedPayload = encode(objectMapper.writeValueAsBytes(payload));
             String signingInput = encodedHeader + "." + encodedPayload;
             String signature = encode(sign(signingInput));
-            return signingInput + "." + signature;
+            return new AccessToken(signingInput + "." + signature, expiresAt);
         } catch (JsonProcessingException ex) {
             throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
         }
-    }
-
-    public Instant calculateExpirationAt() {
-        return Instant.now().plus(resolveTokenTtl());
     }
 
     public AuthenticatedProfile validateAccessToken(String accessToken) {
@@ -94,13 +81,12 @@ public class JwtTokenService {
 
             Long profileId = resolveLongClaim(payload.get("profile_id"));
             String provider = resolveStringClaim(payload.get("provider"));
-            String nickname = resolveStringClaim(payload.get("nickname"));
             ProfileEntity profile = profileRepository.findById(profileId)
                     .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
             if (!profile.isActive()) {
                 throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
             }
-            return new AuthenticatedProfile(profileId, provider, nickname);
+            return new AuthenticatedProfile(profileId, provider, profile.getNickname());
         } catch (ApiException ex) {
             throw ex;
         } catch (Exception ex) {
@@ -183,5 +169,11 @@ public class JwtTokenService {
             throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
         }
         return resolved;
+    }
+
+    public record AccessToken(
+            String value,
+            Instant expiresAt
+    ) {
     }
 }

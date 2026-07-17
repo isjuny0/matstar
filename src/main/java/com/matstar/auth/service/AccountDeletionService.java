@@ -21,6 +21,7 @@ public class AccountDeletionService {
 
     private final ProfileRepository profileRepository;
     private final AuthIdentityRepository authIdentityRepository;
+    private final RefreshTokenService refreshTokenService;
     private final FollowRepository followRepository;
     private final InviteLinkRepository inviteLinkRepository;
     private final RatingRepository ratingRepository;
@@ -37,6 +38,7 @@ public class AccountDeletionService {
         ProfileEntity profile = profileRepository.findByIdForUpdate(profileId)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
 
+        refreshTokenService.revokeByProfileId(profileId);
         idempotencyRecordRepository.deleteByIdUserId(profileId);
         followRepository.deleteByUserIdOrFriendUserId(profileId, profileId);
         blockRepository.deleteByProfileId(profileId);
