@@ -38,6 +38,9 @@ public class RestaurantEntity {
     @Column(length = 300)
     private String address;
 
+    @Column(name = "cadastral_address", length = 300)
+    private String cadastralAddress;
+
     @Column(nullable = false)
     private Double latitude;
 
@@ -59,11 +62,25 @@ public class RestaurantEntity {
             Double latitude,
             Double longitude
     ) {
+        this(provider, providerPlaceId, name, category, address, null, latitude, longitude);
+    }
+
+    public RestaurantEntity(
+            String provider,
+            String providerPlaceId,
+            String name,
+            String category,
+            String address,
+            String cadastralAddress,
+            Double latitude,
+            Double longitude
+    ) {
         this.provider = provider;
         this.providerPlaceId = providerPlaceId;
         this.name = name;
         this.category = category;
         this.address = address;
+        this.cadastralAddress = cadastralAddress;
         this.latitude = latitude;
         this.longitude = longitude;
     }
@@ -83,12 +100,14 @@ public class RestaurantEntity {
             String name,
             String category,
             String address,
+            String cadastralAddress,
             Double latitude,
             Double longitude
     ) {
         this.name = name;
         this.category = category;
         this.address = address;
+        this.cadastralAddress = cadastralAddress;
         this.latitude = latitude;
         this.longitude = longitude;
     }

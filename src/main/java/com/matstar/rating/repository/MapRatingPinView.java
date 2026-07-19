@@ -8,6 +8,10 @@ public interface MapRatingPinView {
 
     String getCategory();
 
+    String getAddress();
+
+    String getCadastralAddress();
+
     Double getLatitude();
 
     Double getLongitude();

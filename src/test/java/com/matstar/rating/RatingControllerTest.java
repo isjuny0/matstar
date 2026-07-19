@@ -968,6 +968,77 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("지도 영역 평점 조회는 주소와 regionKey를 함께 반환한다")
+    void getMapRatingsReturnsAddressAndRegionKey() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-region-1",
+                "행정동 식당",
+                "한식",
+                "부산 남구 용소로 34번길 17",
+                "부산 남구 대연동 123-4",
+                35.1532,
+                129.1187
+        ));
+        AuthSession owner = loginAndGetSession("map-rating-region-owner");
+        postRating(owner.accessToken(), "map-rating-region-key-1", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.5
+                }
+                """.formatted(restaurant.getId()));
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "129.1100,35.1500,129.1300,35.1600")
+                        .param("scope", "ALL")
+                        .param("minScore", "1.0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.items.length()").value(1))
+                .andExpect(jsonPath("$.content.items[0].address").value("부산 남구 용소로 34번길 17"))
+                .andExpect(jsonPath("$.content.items[0].regionKey").value("부산광역시 > 남구 > 대연동"));
+    }
+
+    @Test
+    @DisplayName("지도 영역 평점 조회는 도 약칭도 canonical regionKey로 정규화한다")
+    void getMapRatingsNormalizesProvinceAbbreviation() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-region-2",
+                "약칭 식당",
+                "한식",
+                "경기 성남시 분당구 판교역로 166",
+                "경기 성남시 분당구 삼평동 123-4",
+                37.4020,
+                127.1086
+        ));
+        AuthSession owner = loginAndGetSession("map-rating-region-owner-2");
+        postRating(owner.accessToken(), "map-rating-region-key-2", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(restaurant.getId()));
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "127.1000,37.4000,127.1200,37.4100")
+                        .param("scope", "ALL")
+                        .param("minScore", "1.0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.items.length()").value(1))
+                .andExpect(jsonPath("$.content.items[0].regionKey").value("경기도 > 성남시 > 삼평동"));
+    }
+
+    @Test
     @DisplayName("지도 영역 평점 조회는 잘못된 bbox를 거부한다")
     void getMapRatingsRejectsMalformedBbox() throws Exception {
         // given
