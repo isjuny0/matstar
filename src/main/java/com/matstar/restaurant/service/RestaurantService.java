@@ -2,6 +2,8 @@ package com.matstar.restaurant.service;
 
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
+import com.matstar.restaurant.api.dto.RestaurantPreviewResponse;
+import com.matstar.restaurant.api.dto.RestaurantResolveRequest;
 import com.matstar.restaurant.api.dto.RestaurantResponse;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import lombok.RequiredArgsConstructor;
@@ -15,30 +17,54 @@ import java.util.List;
 public class RestaurantService {
 
     private final KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
-    private final RestaurantRefreshService restaurantRefreshService;
+    private final RestaurantSearchCacheService restaurantSearchCacheService;
+    private final RestaurantPersistenceService restaurantPersistenceService;
 
-    public List<RestaurantResponse> findNearby(double latitude, double longitude, int radiusMeters, int limit) {
+    public List<RestaurantPreviewResponse> findNearby(double latitude, double longitude, int radiusMeters, int limit) {
         validatePositive(radiusMeters);
         validatePositive(limit);
-        List<RestaurantEntity> remoteResults = kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit);
-        return toResponses(restaurantRefreshService.syncFetchedRestaurants(remoteResults), latitude, longitude);
+        return restaurantSearchCacheService.findNearby(
+                latitude,
+                longitude,
+                radiusMeters,
+                limit,
+                () -> toPreviewResponses(
+                        kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit),
+                        latitude,
+                        longitude
+                )
+        );
     }
 
-    public List<RestaurantResponse> search(String query, Double latitude, Double longitude, int limit) {
+    public List<RestaurantPreviewResponse> search(String query, Double latitude, Double longitude, int limit) {
         validateSearchQuery(query);
         validatePositive(limit);
-        List<RestaurantEntity> remoteResults = kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit);
-        return toResponses(restaurantRefreshService.syncFetchedRestaurants(remoteResults), latitude, longitude);
+        return restaurantSearchCacheService.search(
+                query,
+                latitude,
+                longitude,
+                limit,
+                () -> toPreviewResponses(
+                        kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit),
+                        latitude,
+                        longitude
+                )
+        );
     }
 
-    private List<RestaurantResponse> toResponses(List<RestaurantEntity> restaurants, Double latitude, Double longitude) {
+    public RestaurantResponse resolve(RestaurantResolveRequest request) {
+        return restaurantPersistenceService.resolve(request);
+    }
+
+    private List<RestaurantPreviewResponse> toPreviewResponses(List<RestaurantEntity> restaurants, Double latitude, Double longitude) {
         return restaurants.stream()
-                .map(restaurant -> new RestaurantResponse(
-                        restaurant.getId(),
+                .map(restaurant -> new RestaurantPreviewResponse(
                         restaurant.getProvider(),
+                        restaurant.getProviderPlaceId(),
                         restaurant.getName(),
                         restaurant.getCategory(),
                         restaurant.getAddress(),
+                        restaurant.getCadastralAddress(),
                         restaurant.getLatitude(),
                         restaurant.getLongitude(),
                         distanceMeters(latitude, longitude, restaurant)
