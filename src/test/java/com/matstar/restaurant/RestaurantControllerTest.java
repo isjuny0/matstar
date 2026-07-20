@@ -1,8 +1,11 @@
 package com.matstar.restaurant;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matstar.restaurant.api.dto.RestaurantResolveRequest;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
+import com.matstar.restaurant.service.RestaurantSearchCacheService;
 import com.matstar.restaurant.service.KakaoLocalRestaurantClient;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +22,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -43,6 +48,12 @@ class RestaurantControllerTest {
     @Autowired
     private IdempotencyRecordRepository idempotencyRecordRepository;
 
+    @Autowired
+    private RestaurantSearchCacheService restaurantSearchCacheService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
     @MockBean
     private KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
 
@@ -51,6 +62,7 @@ class RestaurantControllerTest {
         ratingRepository.deleteAll();
         idempotencyRecordRepository.deleteAll();
         restaurantRepository.deleteAll();
+        restaurantSearchCacheService.clear();
     }
 
     @Test
@@ -89,11 +101,11 @@ class RestaurantControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content[0].name").value("가까운 식당"))
+                .andExpect(jsonPath("$.content[0].providerPlaceId").value("p1"))
                 .andExpect(jsonPath("$.content[0].distanceMeters").value(0))
                 .andExpect(jsonPath("$.content[1].name").value("먼 식당"));
 
-        assertThat(restaurantRepository.count()).isEqualTo(2);
-        assertThat(restaurantRepository.findAll()).hasSize(2);
+        assertThat(restaurantRepository.count()).isZero();
         verify(kakaoLocalRestaurantClient).searchNearby(37.5665, 126.9780, 300, 10);
     }
 
@@ -124,7 +136,10 @@ class RestaurantControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.length()").value(1))
-                .andExpect(jsonPath("$.content[0].name").value("국밥집"));
+                .andExpect(jsonPath("$.content[0].name").value("국밥집"))
+                .andExpect(jsonPath("$.content[0].providerPlaceId").value("p3"));
+
+        assertThat(restaurantRepository.count()).isZero();
     }
 
     @Test
@@ -178,5 +193,34 @@ class RestaurantControllerTest {
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
         verify(kakaoLocalRestaurantClient).searchNearby(37.5665, 126.9780, 300, 15);
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("선택한 식당만 DB에 저장한다")
+    void resolvePersistsSelectedRestaurant() throws Exception {
+        // given
+        RestaurantResolveRequest request = new RestaurantResolveRequest(
+                "KAKAO",
+                "resolve-1",
+                "선택한 식당",
+                "한식",
+                "부산 남구 대연동 1-1",
+                "부산 남구 대연동 1-1",
+                35.1341,
+                129.1001
+        );
+
+        // when
+        mockMvc.perform(post("/api/restaurants/resolve")
+                        .contentType(APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.id").isNumber())
+                .andExpect(jsonPath("$.content.name").value("선택한 식당"));
+
+        assertThat(restaurantRepository.count()).isEqualTo(1);
     }
 }
