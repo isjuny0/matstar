@@ -210,17 +210,6 @@ class RestaurantControllerTest {
                 35.1341,
                 129.1001
         );
-        when(kakaoLocalRestaurantClient.searchByKeyword("선택한 식당", 35.1341, 129.1001, 15))
-                .thenReturn(List.of(new RestaurantEntity(
-                        "KAKAO",
-                        "resolve-1",
-                        "카카오 식당명",
-                        "일식",
-                        "실제 도로명 주소",
-                        "실제 지번 주소",
-                        35.1345,
-                        129.1005
-                )));
 
         // when
         mockMvc.perform(post("/api/restaurants/resolve")
@@ -230,7 +219,7 @@ class RestaurantControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.id").isNumber())
-                .andExpect(jsonPath("$.content.name").value("카카오 식당명"));
+                .andExpect(jsonPath("$.content.name").value("선택한 식당"));
 
         assertThat(restaurantRepository.count()).isEqualTo(1);
     }

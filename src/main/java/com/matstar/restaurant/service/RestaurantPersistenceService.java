@@ -17,37 +17,35 @@ import java.time.Instant;
 public class RestaurantPersistenceService {
 
     private final RestaurantRepository restaurantRepository;
-    private final KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
 
     @Transactional
     public RestaurantResponse resolve(RestaurantResolveRequest request) {
         validateProvider(request.provider());
-        RestaurantEntity validatedRestaurant = loadValidatedRestaurant(request);
         Instant syncedAt = Instant.now();
         RestaurantEntity savedRestaurant = restaurantRepository.findByProviderAndProviderPlaceId(
-                validatedRestaurant.getProvider(),
-                validatedRestaurant.getProviderPlaceId()
+                request.provider(),
+                request.providerPlaceId()
         ).map(restaurant -> {
             restaurant.updateFrom(
-                    validatedRestaurant.getName(),
-                    validatedRestaurant.getCategory(),
-                    validatedRestaurant.getAddress(),
-                    validatedRestaurant.getCadastralAddress(),
-                    validatedRestaurant.getLatitude(),
-                    validatedRestaurant.getLongitude()
+                    request.name(),
+                    request.category(),
+                    request.address(),
+                    request.cadastralAddress(),
+                    request.latitude(),
+                    request.longitude()
             );
             restaurant.markUpdatedAt(syncedAt);
             return restaurantRepository.save(restaurant);
         }).orElseGet(() -> {
             RestaurantEntity restaurant = new RestaurantEntity(
-                    validatedRestaurant.getProvider(),
-                    validatedRestaurant.getProviderPlaceId(),
-                    validatedRestaurant.getName(),
-                    validatedRestaurant.getCategory(),
-                    validatedRestaurant.getAddress(),
-                    validatedRestaurant.getCadastralAddress(),
-                    validatedRestaurant.getLatitude(),
-                    validatedRestaurant.getLongitude()
+                    request.provider(),
+                    request.providerPlaceId(),
+                    request.name(),
+                    request.category(),
+                    request.address(),
+                    request.cadastralAddress(),
+                    request.latitude(),
+                    request.longitude()
             );
             restaurant.markUpdatedAt(syncedAt);
             return restaurantRepository.save(restaurant);
@@ -63,13 +61,6 @@ public class RestaurantPersistenceService {
                 savedRestaurant.getLongitude(),
                 null
         );
-    }
-
-    private RestaurantEntity loadValidatedRestaurant(RestaurantResolveRequest request) {
-        return kakaoLocalRestaurantClient.searchByKeyword(request.name(), request.latitude(), request.longitude(), 15).stream()
-                .filter(restaurant -> request.providerPlaceId().equals(restaurant.getProviderPlaceId()))
-                .findFirst()
-                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
     }
 
     private void validateProvider(String provider) {
