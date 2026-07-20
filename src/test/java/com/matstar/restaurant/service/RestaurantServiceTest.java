@@ -16,6 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -135,18 +136,68 @@ class RestaurantServiceTest {
                 "resolve-1",
                 "선택한 식당",
                 "한식",
-                "부산 남구 대연동 1-1",
-                "부산 남구 대연동 1-1",
+                "가짜 주소",
+                "가짜 지번 주소",
                 35.1341,
                 129.1001
         );
+        when(kakaoLocalRestaurantClient.searchByKeyword("선택한 식당", 35.1341, 129.1001, 15))
+                .thenReturn(List.of(new RestaurantEntity(
+                        "KAKAO",
+                        "resolve-1",
+                        "카카오 식당명",
+                        "일식",
+                        "실제 도로명 주소",
+                        "실제 지번 주소",
+                        35.1345,
+                        129.1005
+                )));
 
         // when
         var response = restaurantService.resolve(request);
 
         // then
         assertThat(response.id()).isNotNull();
-        assertThat(response.name()).isEqualTo("선택한 식당");
+        assertThat(response.name()).isEqualTo("카카오 식당명");
         assertThat(restaurantRepository.count()).isEqualTo(1);
+        var savedRestaurant = restaurantRepository.findAll().get(0);
+        assertThat(savedRestaurant.getName()).isEqualTo("카카오 식당명");
+        assertThat(savedRestaurant.getCategory()).isEqualTo("일식");
+        assertThat(savedRestaurant.getAddress()).isEqualTo("실제 도로명 주소");
+        assertThat(savedRestaurant.getCadastralAddress()).isEqualTo("실제 지번 주소");
+    }
+
+    @Test
+    @DisplayName("카카오 결과에 providerPlaceId가 없으면 저장하지 않는다")
+    void resolveRejectsMismatchedProviderPlaceId() {
+        // given
+        RestaurantResolveRequest request = new RestaurantResolveRequest(
+                "KAKAO",
+                "resolve-1",
+                "선택한 식당",
+                "한식",
+                "가짜 주소",
+                "가짜 지번 주소",
+                35.1341,
+                129.1001
+        );
+        when(kakaoLocalRestaurantClient.searchByKeyword("선택한 식당", 35.1341, 129.1001, 15))
+                .thenReturn(List.of(new RestaurantEntity(
+                        "KAKAO",
+                        "other-place-id",
+                        "카카오 식당명",
+                        "일식",
+                        "실제 도로명 주소",
+                        "실제 지번 주소",
+                        35.1345,
+                        129.1005
+                )));
+
+        // when
+        assertThatThrownBy(() -> restaurantService.resolve(request))
+                // then
+                .isInstanceOf(com.matstar.global.exception.ApiException.class);
+
+        assertThat(restaurantRepository.count()).isZero();
     }
 }
