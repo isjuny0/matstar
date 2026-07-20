@@ -9,13 +9,19 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -31,7 +37,7 @@ class RestaurantServiceTest {
     @Autowired
     private RestaurantSearchCacheService restaurantSearchCacheService;
 
-    @Autowired
+    @SpyBean
     private RestaurantRepository restaurantRepository;
 
     @Autowired
@@ -154,6 +160,50 @@ class RestaurantServiceTest {
         assertThat(savedRestaurant.getCategory()).isEqualTo("한식");
         assertThat(savedRestaurant.getAddress()).isEqualTo("부산 남구 용소로 34번길 17");
         assertThat(savedRestaurant.getCadastralAddress()).isEqualTo("부산 남구 대연동 123-4");
+    }
+
+    @Test
+    @DisplayName("동일 식당 저장 충돌은 기존 식당을 재조회해 처리한다")
+    void resolveReusesExistingRestaurantWhenInsertConflicts() {
+        // given
+        RestaurantEntity existingRestaurant = restaurantRepository.saveAndFlush(
+                new RestaurantEntity(
+                        "KAKAO",
+                        "resolve-1",
+                        "선택한 식당",
+                        "한식",
+                        "부산 남구 용소로 34번길 17",
+                        "부산 남구 대연동 123-4",
+                        35.1341,
+                        129.1001
+                )
+        );
+        RestaurantResolveRequest request = new RestaurantResolveRequest(
+                "KAKAO",
+                "resolve-1",
+                "선택한 식당",
+                "한식",
+                "부산 남구 용소로 34번길 17",
+                "부산 남구 대연동 123-4",
+                35.1341,
+                129.1001
+        );
+        doReturn(Optional.empty())
+                .doReturn(Optional.of(existingRestaurant))
+                .when(restaurantRepository)
+                .findByProviderAndProviderPlaceId("KAKAO", "resolve-1");
+        doThrow(new DataIntegrityViolationException("duplicate"))
+                .when(restaurantRepository)
+                .saveAndFlush(any(RestaurantEntity.class));
+
+        // when
+        var response = restaurantService.resolve(request);
+
+        // then
+        assertThat(response.id()).isEqualTo(existingRestaurant.getId());
+        assertThat(response.name()).isEqualTo("선택한 식당");
+        assertThat(restaurantRepository.count()).isEqualTo(1);
+        verify(restaurantRepository, times(2)).findByProviderAndProviderPlaceId("KAKAO", "resolve-1");
     }
 
 }

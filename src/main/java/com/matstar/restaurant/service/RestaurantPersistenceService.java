@@ -7,8 +7,8 @@ import com.matstar.restaurant.api.dto.RestaurantResolveRequest;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 
@@ -18,38 +18,10 @@ public class RestaurantPersistenceService {
 
     private final RestaurantRepository restaurantRepository;
 
-    @Transactional
     public RestaurantResponse resolve(RestaurantResolveRequest request) {
         validateProvider(request.provider());
         Instant syncedAt = Instant.now();
-        RestaurantEntity savedRestaurant = restaurantRepository.findByProviderAndProviderPlaceId(
-                request.provider(),
-                request.providerPlaceId()
-        ).map(restaurant -> {
-            restaurant.updateFrom(
-                    request.name(),
-                    request.category(),
-                    request.address(),
-                    request.cadastralAddress(),
-                    request.latitude(),
-                    request.longitude()
-            );
-            restaurant.markUpdatedAt(syncedAt);
-            return restaurantRepository.save(restaurant);
-        }).orElseGet(() -> {
-            RestaurantEntity restaurant = new RestaurantEntity(
-                    request.provider(),
-                    request.providerPlaceId(),
-                    request.name(),
-                    request.category(),
-                    request.address(),
-                    request.cadastralAddress(),
-                    request.latitude(),
-                    request.longitude()
-            );
-            restaurant.markUpdatedAt(syncedAt);
-            return restaurantRepository.save(restaurant);
-        });
+        RestaurantEntity savedRestaurant = saveRestaurant(request, syncedAt);
 
         return new RestaurantResponse(
                 savedRestaurant.getId(),
@@ -61,6 +33,44 @@ public class RestaurantPersistenceService {
                 savedRestaurant.getLongitude(),
                 null
         );
+    }
+
+    private RestaurantEntity saveRestaurant(RestaurantResolveRequest request, Instant syncedAt) {
+        try {
+            return restaurantRepository.findByProviderAndProviderPlaceId(
+                    request.provider(),
+                    request.providerPlaceId()
+            ).map(restaurant -> {
+                restaurant.updateFrom(
+                        request.name(),
+                        request.category(),
+                        request.address(),
+                        request.cadastralAddress(),
+                        request.latitude(),
+                        request.longitude()
+                );
+                restaurant.markUpdatedAt(syncedAt);
+                return restaurantRepository.saveAndFlush(restaurant);
+            }).orElseGet(() -> {
+                RestaurantEntity restaurant = new RestaurantEntity(
+                        request.provider(),
+                        request.providerPlaceId(),
+                        request.name(),
+                        request.category(),
+                        request.address(),
+                        request.cadastralAddress(),
+                        request.latitude(),
+                        request.longitude()
+                );
+                restaurant.markUpdatedAt(syncedAt);
+                return restaurantRepository.saveAndFlush(restaurant);
+            });
+        } catch (DataIntegrityViolationException ex) {
+            return restaurantRepository.findByProviderAndProviderPlaceId(
+                    request.provider(),
+                    request.providerPlaceId()
+            ).orElseThrow(() -> ex);
+        }
     }
 
     private void validateProvider(String provider) {
