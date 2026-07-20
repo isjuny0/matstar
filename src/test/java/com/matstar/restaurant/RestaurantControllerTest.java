@@ -223,4 +223,54 @@ class RestaurantControllerTest {
 
         assertThat(restaurantRepository.count()).isEqualTo(1);
     }
+
+    @Test
+    @WithMockUser
+    @DisplayName("식당 저장 요청은 provider 길이를 거부한다")
+    void resolveRejectsLongProvider() throws Exception {
+        // given
+        RestaurantResolveRequest request = new RestaurantResolveRequest(
+                "K".repeat(31),
+                "resolve-1",
+                "선택한 식당",
+                "한식",
+                "가짜 주소",
+                "가짜 지번 주소",
+                35.1341,
+                129.1001
+        );
+
+        // when
+        mockMvc.perform(post("/api/restaurants/resolve")
+                        .contentType(APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("식당 저장 요청은 providerPlaceId 길이를 거부한다")
+    void resolveRejectsLongProviderPlaceId() throws Exception {
+        // given
+        RestaurantResolveRequest request = new RestaurantResolveRequest(
+                "KAKAO",
+                "p".repeat(101),
+                "선택한 식당",
+                "한식",
+                "가짜 주소",
+                "가짜 지번 주소",
+                35.1341,
+                129.1001
+        );
+
+        // when
+        mockMvc.perform(post("/api/restaurants/resolve")
+                        .contentType(APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
 }
