@@ -135,8 +135,8 @@ class RestaurantServiceTest {
                 "resolve-1",
                 "선택한 식당",
                 "한식",
-                "가짜 주소",
-                "가짜 지번 주소",
+                "부산 남구 용소로 34번길 17",
+                "부산 남구 대연동 123-4",
                 35.1341,
                 129.1001
         );
@@ -152,8 +152,8 @@ class RestaurantServiceTest {
         assertThat(savedRestaurant.getProviderPlaceId()).isEqualTo("resolve-1");
         assertThat(savedRestaurant.getName()).isEqualTo("선택한 식당");
         assertThat(savedRestaurant.getCategory()).isEqualTo("한식");
-        assertThat(savedRestaurant.getAddress()).isEqualTo("가짜 주소");
-        assertThat(savedRestaurant.getCadastralAddress()).isEqualTo("가짜 지번 주소");
+        assertThat(savedRestaurant.getAddress()).isEqualTo("부산 남구 용소로 34번길 17");
+        assertThat(savedRestaurant.getCadastralAddress()).isEqualTo("부산 남구 대연동 123-4");
     }
 
 }
