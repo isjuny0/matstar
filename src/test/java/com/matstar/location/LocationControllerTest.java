@@ -69,4 +69,17 @@ class LocationControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
+
+    @Test
+    @WithMockUser
+    @DisplayName("주소 검색은 query 누락을 거부한다")
+    void searchRejectsMissingQuery() throws Exception {
+        // when
+        mockMvc.perform(get("/api/locations/search")
+                        .param("latitude", "35.1000")
+                        .param("longitude", "129.1000"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
 }
