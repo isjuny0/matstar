@@ -27,8 +27,8 @@ public class LocationController {
 
     @GetMapping("/search")
     public ResponseDto<List<LocationSearchResponse>> search(
-            @RequestParam("q") @NotBlank String query,
-            @RequestParam(defaultValue = "10") @Positive int limit
+            @RequestParam @NotBlank String query,
+            @RequestParam @Positive int limit
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,

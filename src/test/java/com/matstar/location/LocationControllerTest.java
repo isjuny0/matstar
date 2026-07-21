@@ -49,7 +49,8 @@ class LocationControllerTest {
 
         // when
         mockMvc.perform(get("/api/locations/search")
-                        .param("q", "부산 남구"))
+                        .param("query", "부산 남구")
+                        .param("limit", "10"))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
@@ -71,7 +72,7 @@ class LocationControllerTest {
 
         // when
         mockMvc.perform(get("/api/locations/search")
-                        .param("q", "부산 남구")
+                        .param("query", "부산 남구")
                         .param("limit", "50"))
                 // then
                 .andExpect(status().isOk())
@@ -86,7 +87,8 @@ class LocationControllerTest {
     void searchRejectsBlankQuery() throws Exception {
         // when
         mockMvc.perform(get("/api/locations/search")
-                        .param("q", "   "))
+                        .param("query", "   ")
+                        .param("limit", "10"))
                 // then
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
