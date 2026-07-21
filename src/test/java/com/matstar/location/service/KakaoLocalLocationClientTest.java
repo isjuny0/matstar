@@ -76,52 +76,6 @@ class KakaoLocalLocationClientTest {
         assertThat(locations.get(0).address()).isEqualTo("부산 남구 못골로 19");
     }
 
-    @Test
-    @DisplayName("주소 검색은 주소와 좌표를 반환한다")
-    void searchByAddressReturnsLocations() throws IOException {
-        // given
-        AtomicReference<String> requestedQuery = new AtomicReference<>();
-        server = HttpServer.create(new InetSocketAddress(0), 0);
-        server.createContext("/v2/local/search/address.json", exchange -> {
-            requestedQuery.set(exchange.getRequestURI().getRawQuery());
-            respond(
-                    exchange,
-                    200,
-                    """
-                            {
-                              "documents": [
-                                {
-                                  "address_name": "부산 남구 대연동 123-4",
-                                  "address_type": "REGION_ADDR",
-                                  "road_address": {
-                                    "address_name": "부산 남구 용소로 34번길 17"
-                                  },
-                                  "x": "129.1001",
-                                  "y": "35.1341"
-                                }
-                              ]
-                            }
-                            """
-            );
-        });
-        server.start();
-
-        KakaoLocalLocationClient client = new KakaoLocalLocationClient(objectMapper);
-        ReflectionTestUtils.setField(client, "restApiKey", "test-rest-api-key");
-        ReflectionTestUtils.setField(client, "baseUrl", "http://localhost:" + server.getAddress().getPort());
-
-        // when
-        List<LocationSearchCandidate> locations = client.searchByAddress("부산 남구 대연동 123-4", 10);
-
-        // then
-        assertThat(requestedQuery.get()).contains("query=%EB%B6%80%EC%82%B0+%EB%82%A8%EA%B5%AC+%EB%8C%80%EC%97%B0%EB%8F%99+123-4");
-        assertThat(requestedQuery.get()).contains("analyze_type=similar");
-        assertThat(requestedQuery.get()).contains("size=10");
-        assertThat(locations).hasSize(1);
-        assertThat(locations.get(0).name()).isEqualTo("부산 남구 대연동 123-4");
-        assertThat(locations.get(0).address()).isEqualTo("부산 남구 용소로 34번길 17");
-    }
-
     private static void respond(HttpExchange exchange, int statusCode, String body) throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");

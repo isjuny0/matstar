@@ -28,16 +28,9 @@ class LocationSearchServiceTest {
     private KakaoLocalLocationClient kakaoLocalLocationClient;
 
     @Test
-    @DisplayName("위치 검색은 주소 결과와 키워드 결과를 합쳐 반환한다")
-    void searchCombinesAddressAndKeywordResults() {
+    @DisplayName("위치 검색은 키워드 결과를 그대로 반환한다")
+    void searchReturnsKeywordResults() {
         // given
-        LocationSearchCandidate addressCandidate = new LocationSearchCandidate(
-                "부산 남구 용소로 34번길 17",
-                null,
-                "부산 남구 용소로 34번길 17",
-                35.1341,
-                129.1001
-        );
         LocationSearchCandidate keywordCandidate = new LocationSearchCandidate(
                 "부산국밥",
                 "음식점 > 한식",
@@ -45,8 +38,6 @@ class LocationSearchServiceTest {
                 35.1796,
                 129.0756
         );
-        when(kakaoLocalLocationClient.searchByAddress("부산 남구", 15))
-                .thenReturn(List.of(addressCandidate));
         when(kakaoLocalLocationClient.searchByKeyword("부산 남구", 15))
                 .thenReturn(List.of(keywordCandidate));
 
@@ -54,10 +45,8 @@ class LocationSearchServiceTest {
         List<LocationSearchResponse> responses = locationSearchService.search("부산 남구", 15);
 
         // then
-        assertThat(responses).hasSize(2);
-        assertThat(responses.get(0).name()).isEqualTo("부산 남구 용소로 34번길 17");
-        assertThat(responses.get(1).name()).isEqualTo("부산국밥");
-        verify(kakaoLocalLocationClient).searchByAddress("부산 남구", 15);
+        assertThat(responses).hasSize(1);
+        assertThat(responses.get(0).name()).isEqualTo("부산국밥");
         verify(kakaoLocalLocationClient).searchByKeyword("부산 남구", 15);
     }
 

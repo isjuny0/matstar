@@ -3,14 +3,11 @@ package com.matstar.location.service;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.location.api.dto.LocationSearchResponse;
-import com.matstar.location.domain.LocationSearchCandidate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -25,15 +22,7 @@ public class LocationSearchService {
         validatePositive(limit);
 
         int boundedLimit = Math.min(limit, MAX_LIMIT);
-        Map<String, LocationSearchCandidate> locations = new LinkedHashMap<>();
-
-        kakaoLocalLocationClient.searchByAddress(query, boundedLimit)
-                .forEach(location -> locations.putIfAbsent(buildKey(location), location));
-        kakaoLocalLocationClient.searchByKeyword(query, boundedLimit)
-                .forEach(location -> locations.putIfAbsent(buildKey(location), location));
-
-        return locations.values().stream()
-                .limit(boundedLimit)
+        return kakaoLocalLocationClient.searchByKeyword(query, boundedLimit).stream()
                 .map(location -> new LocationSearchResponse(
                         location.name(),
                         location.category(),
@@ -54,9 +43,5 @@ public class LocationSearchService {
         if (value < 1) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
-    }
-
-    private String buildKey(LocationSearchCandidate location) {
-        return location.name() + "|" + location.address() + "|" + location.latitude() + "|" + location.longitude();
     }
 }

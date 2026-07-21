@@ -43,16 +43,6 @@ public class KakaoLocalLocationClient {
         return fetchKeywordSearch(uri);
     }
 
-    public List<LocationSearchCandidate> searchByAddress(String query, int limit) {
-        validateConfiguration();
-
-        String encodedQuery = URLEncoder.encode(query, StandardCharsets.UTF_8);
-        String uri = baseUrl + "/v2/local/search/address.json?query=" + encodedQuery
-                + "&analyze_type=similar"
-                + "&size=" + limit;
-        return fetchAddressSearch(uri);
-    }
-
     private void validateConfiguration() {
         if (restApiKey == null || restApiKey.isBlank()) {
             throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
@@ -94,44 +84,6 @@ public class KakaoLocalLocationClient {
         }
     }
 
-    private List<LocationSearchCandidate> fetchAddressSearch(String uri) {
-        try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(uri))
-                    .header("Authorization", "KakaoAK " + restApiKey)
-                    .GET()
-                    .build();
-            HttpResponse<String> response = HttpClient.newHttpClient()
-                    .send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
-            }
-
-            AddressSearchResponse kakaoResponse = objectMapper.readValue(response.body(), AddressSearchResponse.class);
-            return kakaoResponse.documents().stream()
-                    .filter(document -> document.addressName() != null && !document.addressName().isBlank())
-                    .filter(document -> document.x() != null && !document.x().isBlank())
-                    .filter(document -> document.y() != null && !document.y().isBlank())
-                    .map(document -> new LocationSearchCandidate(
-                            document.addressName(),
-                            null,
-                            firstNonBlank(
-                                    document.roadAddress() == null ? null : document.roadAddress().addressName(),
-                                    document.addressName()
-                            ),
-                            parseDouble(document.y()),
-                            parseDouble(document.x())
-                    ))
-                    .toList();
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
-        } catch (IOException ex) {
-            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
-        } catch (RuntimeException ex) {
-            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
-        }
-    }
-
     private String firstNonBlank(String first, String second) {
         if (first != null && !first.isBlank()) {
             return first;
@@ -153,12 +105,6 @@ public class KakaoLocalLocationClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record AddressSearchResponse(
-            List<AddressDocument> documents
-    ) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
     public record KeywordDocument(
             @JsonProperty("place_name") String placeName,
             @JsonProperty("category_name") String categoryName,
@@ -166,22 +112,6 @@ public class KakaoLocalLocationClient {
             @JsonProperty("address_name") String addressName,
             String x,
             String y
-    ) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record AddressDocument(
-            @JsonProperty("address_name") String addressName,
-            @JsonProperty("address_type") String addressType,
-            @JsonProperty("road_address") RoadAddress roadAddress,
-            String x,
-            String y
-    ) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record RoadAddress(
-            @JsonProperty("address_name") String addressName
     ) {
     }
 }
