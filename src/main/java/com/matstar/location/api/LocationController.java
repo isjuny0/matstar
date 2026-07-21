@@ -24,11 +24,13 @@ public class LocationController {
 
     @GetMapping("/search")
     public ResponseDto<List<LocationSearchResponse>> search(
-            @RequestParam @NotBlank String query
+            @RequestParam @NotBlank String query,
+            @RequestParam double latitude,
+            @RequestParam double longitude
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                locationSearchService.search(query)
+                locationSearchService.search(query, latitude, longitude)
         );
     }
 }

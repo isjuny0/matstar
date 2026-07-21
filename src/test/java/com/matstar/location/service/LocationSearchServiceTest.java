@@ -38,20 +38,21 @@ class LocationSearchServiceTest {
                 ));
 
         // when
-        List<LocationSearchResponse> responses = locationSearchService.search("부산 남구");
+        List<LocationSearchResponse> responses = locationSearchService.search("부산 남구", 35.1341, 129.1001);
 
         // then
         assertThat(responses).hasSize(2);
         assertThat(responses.get(0).name()).isEqualTo("부산 남구 대연동");
         assertThat(responses.get(0).latitude()).isEqualTo(35.1341);
         assertThat(responses.get(0).longitude()).isEqualTo(129.1001);
+        assertThat(responses.get(0).distanceMeters()).isEqualTo(0L);
     }
 
     @Test
     @DisplayName("공백 쿼리는 거부한다")
     void searchRejectsBlankQuery() {
         // when / then
-        assertThatThrownBy(() -> locationSearchService.search("   "))
+        assertThatThrownBy(() -> locationSearchService.search("   ", 35.1341, 129.1001))
                 .isInstanceOf(ApiException.class)
                 .extracting("errorCode")
                 .isEqualTo(GlobalErrorCode.BAD_REQUEST);

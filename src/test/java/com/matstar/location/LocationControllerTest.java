@@ -37,20 +37,23 @@ class LocationControllerTest {
     @DisplayName("주소 검색 결과를 반환한다")
     void searchReturnsLocations() throws Exception {
         // given
-        when(locationSearchService.search("부산 남구"))
-                .thenReturn(List.of(new LocationSearchResponse("부산 남구 대연동", 35.1341, 129.1001)));
+        when(locationSearchService.search("부산 남구", 35.1000, 129.1000))
+                .thenReturn(List.of(new LocationSearchResponse("부산 남구 대연동", 35.1341, 129.1001, 842L)));
 
         // when
         mockMvc.perform(get("/api/locations/search")
-                        .param("query", "부산 남구"))
+                        .param("query", "부산 남구")
+                        .param("latitude", "35.1000")
+                        .param("longitude", "129.1000"))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content[0].name").value("부산 남구 대연동"))
                 .andExpect(jsonPath("$.content[0].latitude").value(35.1341))
-                .andExpect(jsonPath("$.content[0].longitude").value(129.1001));
+                .andExpect(jsonPath("$.content[0].longitude").value(129.1001))
+                .andExpect(jsonPath("$.content[0].distanceMeters").value(842));
 
-        verify(locationSearchService).search("부산 남구");
+        verify(locationSearchService).search("부산 남구", 35.1000, 129.1000);
     }
 
     @Test
@@ -59,7 +62,9 @@ class LocationControllerTest {
     void searchRejectsBlankQuery() throws Exception {
         // when
         mockMvc.perform(get("/api/locations/search")
-                        .param("query", "   "))
+                        .param("query", "   ")
+                        .param("latitude", "35.1000")
+                        .param("longitude", "129.1000"))
                 // then
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
