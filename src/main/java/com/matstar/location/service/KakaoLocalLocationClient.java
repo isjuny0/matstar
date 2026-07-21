@@ -1,0 +1,106 @@
+package com.matstar.location.service;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matstar.global.exception.ApiException;
+import com.matstar.global.exception.GlobalErrorCode;
+import com.matstar.location.domain.LocationSearchCandidate;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+@Component
+@RequiredArgsConstructor
+public class KakaoLocalLocationClient {
+
+    private static final String DEFAULT_BASE_URL = "https://dapi.kakao.com";
+    private static final int DEFAULT_LIMIT = 15;
+
+    private final ObjectMapper objectMapper;
+
+    @Value("${kakao.local.rest-api-key:}")
+    private String restApiKey;
+
+    @Value("${kakao.local.base-url:" + DEFAULT_BASE_URL + "}")
+    private String baseUrl;
+
+    public List<LocationSearchCandidate> searchByAddress(String query) {
+        validateConfiguration();
+
+        String encodedQuery = URLEncoder.encode(query, StandardCharsets.UTF_8);
+        String uri = baseUrl + "/v2/local/search/address.json?query=" + encodedQuery
+                + "&size=" + DEFAULT_LIMIT;
+        return fetchLocations(uri);
+    }
+
+    private void validateConfiguration() {
+        if (restApiKey == null || restApiKey.isBlank()) {
+            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    private List<LocationSearchCandidate> fetchLocations(String uri) {
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(uri))
+                    .header("Authorization", "KakaoAK " + restApiKey)
+                    .GET()
+                    .build();
+            HttpResponse<String> response = HttpClient.newHttpClient()
+                    .send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
+            }
+
+            KakaoLocalAddressSearchResponse kakaoResponse =
+                    objectMapper.readValue(response.body(), KakaoLocalAddressSearchResponse.class);
+            return kakaoResponse.documents().stream()
+                    .filter(document -> document.addressName() != null && !document.addressName().isBlank())
+                    .filter(document -> document.x() != null && !document.x().isBlank())
+                    .filter(document -> document.y() != null && !document.y().isBlank())
+                    .map(document -> new LocationSearchCandidate(
+                            document.addressName(),
+                            parseDouble(document.y()),
+                            parseDouble(document.x())
+                    ))
+                    .toList();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
+        } catch (IOException ex) {
+            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
+        } catch (RuntimeException ex) {
+            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    private Double parseDouble(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return Double.parseDouble(value);
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record KakaoLocalAddressSearchResponse(
+            List<Document> documents
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Document(
+            @JsonProperty("address_name") String addressName,
+            String x,
+            String y
+    ) {
+    }
+}
