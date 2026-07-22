@@ -16,7 +16,6 @@ import com.matstar.rating.api.dto.RatingUpdateRequest;
 import com.matstar.rating.api.dto.RestaurantRatingsResponse;
 import com.matstar.rating.api.dto.MapRatingScope;
 import com.matstar.rating.entity.IdempotencyRecordEntity;
-import com.matstar.rating.entity.IdempotencyRecordId;
 import com.matstar.rating.entity.RatingEntity;
 import com.matstar.rating.repository.MapRatingPinView;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
@@ -167,11 +166,10 @@ public class RatingService {
             return existingResponse;
         }
 
-        IdempotencyClaimResult claimResult = claimIdempotencyRecord(profileId, idempotencyKey, requestHash, now);
-        if (claimResult.replayResponse() != null) {
-            return claimResult.replayResponse();
+        IdempotencyRecordEntity claimedRecord = claimIdempotencyRecord(profileId, idempotencyKey, requestHash, now);
+        if (claimedRecord.isCompleted()) {
+            return deserialize(claimedRecord.getResponseBody());
         }
-        IdempotencyRecordEntity claimedRecord = claimResult.claimedRecord();
 
         RatingTargets targets = loadProfileAndRestaurant(profileId, request.restaurantId());
         if (ratingRepository.existsByProfileIdAndRestaurantId(profileId, targets.restaurant().getId())) {
@@ -270,35 +268,53 @@ public class RatingService {
         return deserialize(existingRecord.getResponseBody());
     }
 
-    private IdempotencyClaimResult claimIdempotencyRecord(
+    private IdempotencyRecordEntity claimIdempotencyRecord(
             Long profileId,
             String idempotencyKey,
             String requestHash,
             Instant now
     ) {
-        IdempotencyRecordEntity claim = new IdempotencyRecordEntity(
-                new IdempotencyRecordId(profileId, idempotencyKey),
-                requestHash,
-                null,
-                now.plus(IDEMPOTENCY_TTL)
-        );
-        try {
-            return new IdempotencyClaimResult(idempotencyRecordRepository.saveAndFlush(claim), null);
-        } catch (DataIntegrityViolationException ex) {
-            IdempotencyRecordEntity existingRecord = loadExistingIdempotencyRecord(profileId, idempotencyKey);
-            RatingResponse existingResponse = handleExistingRecord(existingRecord, requestHash, now);
-            if (existingResponse != null) {
-                return new IdempotencyClaimResult(null, existingResponse);
-            }
-            if (existingRecord != null && existingRecord.isExpired(now)) {
-                try {
-                    return new IdempotencyClaimResult(idempotencyRecordRepository.saveAndFlush(claim), null);
-                } catch (DataIntegrityViolationException retryEx) {
-                    throw new ApiException(GlobalErrorCode.CONFLICT);
-                }
+        if (tryInsertIdempotencyRecord(profileId, idempotencyKey, requestHash, now)) {
+            return loadExistingIdempotencyRecord(profileId, idempotencyKey);
+        }
+
+        IdempotencyRecordEntity existingRecord = loadExistingIdempotencyRecord(profileId, idempotencyKey);
+        if (existingRecord == null) {
+            if (tryInsertIdempotencyRecord(profileId, idempotencyKey, requestHash, now)) {
+                return loadExistingIdempotencyRecord(profileId, idempotencyKey);
             }
             throw new ApiException(GlobalErrorCode.CONFLICT);
         }
+        if (existingRecord.isExpired(now)) {
+            idempotencyRecordRepository.delete(existingRecord);
+            idempotencyRecordRepository.flush();
+            if (tryInsertIdempotencyRecord(profileId, idempotencyKey, requestHash, now)) {
+                return loadExistingIdempotencyRecord(profileId, idempotencyKey);
+            }
+            throw new ApiException(GlobalErrorCode.CONFLICT);
+        }
+        if (!existingRecord.getRequestHash().equals(requestHash)) {
+            throw new ApiException(GlobalErrorCode.CONFLICT);
+        }
+        if (!existingRecord.isCompleted()) {
+            throw new ApiException(GlobalErrorCode.CONFLICT);
+        }
+        return existingRecord;
+    }
+
+    private boolean tryInsertIdempotencyRecord(
+            Long profileId,
+            String idempotencyKey,
+            String requestHash,
+            Instant now
+    ) {
+        return idempotencyRecordRepository.insertIfAbsent(
+                profileId,
+                idempotencyKey,
+                requestHash,
+                now.plus(IDEMPOTENCY_TTL),
+                now
+        ) == 1;
     }
 
     private RatingTargets loadProfileAndRestaurant(Long profileId, Long restaurantId) {
@@ -563,6 +579,4 @@ public class RatingService {
     private record MapRatingBounds(double southLatitude, double northLatitude, double westLongitude, double eastLongitude) {
     }
 
-    private record IdempotencyClaimResult(IdempotencyRecordEntity claimedRecord, RatingResponse replayResponse) {
-    }
 }
