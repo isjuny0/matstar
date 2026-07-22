@@ -54,4 +54,12 @@ public class IdempotencyRecordEntity {
     public boolean isExpired(Instant now) {
         return expiresAt.isBefore(now);
     }
+
+    public boolean isCompleted() {
+        return responseBody != null;
+    }
+
+    public void complete(String responseBody) {
+        this.responseBody = responseBody;
+    }
 }

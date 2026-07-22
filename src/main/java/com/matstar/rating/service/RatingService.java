@@ -40,9 +40,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HexFormat;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Supplier;
 
 @Service
 @RequiredArgsConstructor
@@ -58,11 +55,10 @@ public class RatingService {
     private final RatingRepository ratingRepository;
     private final IdempotencyRecordRepository idempotencyRecordRepository;
     private final ObjectMapper objectMapper;
-    private final ConcurrentHashMap<String, ReentrantLock> idempotencyLocks = new ConcurrentHashMap<>();
 
     @Transactional
     public RatingResponse createRating(Long profileId, String idempotencyKey, RatingCreateRequest request) {
-        return withIdempotencyLock(buildLockKey(profileId, idempotencyKey), () -> createRatingInternal(profileId, idempotencyKey, request));
+        return createRatingInternal(profileId, idempotencyKey, request);
     }
 
     @Transactional
@@ -171,34 +167,20 @@ public class RatingService {
             return existingResponse;
         }
 
+        IdempotencyClaimResult claimResult = claimIdempotencyRecord(profileId, idempotencyKey, requestHash, now);
+        if (claimResult.replayResponse() != null) {
+            return claimResult.replayResponse();
+        }
+        IdempotencyRecordEntity claimedRecord = claimResult.claimedRecord();
+
         RatingTargets targets = loadProfileAndRestaurant(profileId, request.restaurantId());
         if (ratingRepository.existsByProfileIdAndRestaurantId(profileId, targets.restaurant().getId())) {
             throw new ApiException(GlobalErrorCode.DUPLICATE_RATING);
         }
 
         RatingResponse response = createAndSaveRating(targets.profile(), targets.restaurant(), request.score(), normalizedReview, now);
-        saveIdempotencyRecord(profileId, idempotencyKey, requestHash, response, now);
+        claimedRecord.complete(serialize(response));
         return response;
-    }
-
-    private String buildLockKey(Long profileId, String idempotencyKey) {
-        return profileId + ":" + idempotencyKey;
-    }
-
-    private <T> T withIdempotencyLock(String lockKey, Supplier<T> action) {
-        ReentrantLock lock = idempotencyLocks.computeIfAbsent(lockKey, ignored -> new ReentrantLock());
-        lock.lock();
-        try {
-            return action.get();
-        } finally {
-            try {
-                lock.unlock();
-            } finally {
-                if (!lock.isLocked() && !lock.hasQueuedThreads()) {
-                    idempotencyLocks.remove(lockKey, lock);
-                }
-            }
-        }
     }
 
     private void validateCreateRequest(Long profileId, String idempotencyKey, RatingCreateRequest request) {
@@ -282,7 +264,41 @@ public class RatingService {
         if (!existingRecord.getRequestHash().equals(requestHash)) {
             throw new ApiException(GlobalErrorCode.CONFLICT);
         }
+        if (!existingRecord.isCompleted()) {
+            throw new ApiException(GlobalErrorCode.CONFLICT);
+        }
         return deserialize(existingRecord.getResponseBody());
+    }
+
+    private IdempotencyClaimResult claimIdempotencyRecord(
+            Long profileId,
+            String idempotencyKey,
+            String requestHash,
+            Instant now
+    ) {
+        IdempotencyRecordEntity claim = new IdempotencyRecordEntity(
+                new IdempotencyRecordId(profileId, idempotencyKey),
+                requestHash,
+                null,
+                now.plus(IDEMPOTENCY_TTL)
+        );
+        try {
+            return new IdempotencyClaimResult(idempotencyRecordRepository.saveAndFlush(claim), null);
+        } catch (DataIntegrityViolationException ex) {
+            IdempotencyRecordEntity existingRecord = loadExistingIdempotencyRecord(profileId, idempotencyKey);
+            RatingResponse existingResponse = handleExistingRecord(existingRecord, requestHash, now);
+            if (existingResponse != null) {
+                return new IdempotencyClaimResult(null, existingResponse);
+            }
+            if (existingRecord != null && existingRecord.isExpired(now)) {
+                try {
+                    return new IdempotencyClaimResult(idempotencyRecordRepository.saveAndFlush(claim), null);
+                } catch (DataIntegrityViolationException retryEx) {
+                    throw new ApiException(GlobalErrorCode.CONFLICT);
+                }
+            }
+            throw new ApiException(GlobalErrorCode.CONFLICT);
+        }
     }
 
     private RatingTargets loadProfileAndRestaurant(Long profileId, Long restaurantId) {
@@ -515,22 +531,6 @@ public class RatingService {
         return null;
     }
 
-    private void saveIdempotencyRecord(
-            Long profileId,
-            String idempotencyKey,
-            String requestHash,
-            RatingResponse response,
-            Instant now
-    ) {
-        IdempotencyRecordEntity record = new IdempotencyRecordEntity(
-                new IdempotencyRecordId(profileId, idempotencyKey),
-                requestHash,
-                serialize(response),
-                now.plus(IDEMPOTENCY_TTL)
-        );
-        idempotencyRecordRepository.save(record);
-    }
-
     private String hashRequest(Long profileId, Long restaurantId, BigDecimal score, String review) {
         String payload = profileId + "|" + restaurantId + "|" + score.stripTrailingZeros().toPlainString() + "|" + (review == null ? "" : review);
         try {
@@ -561,5 +561,8 @@ public class RatingService {
     }
 
     private record MapRatingBounds(double southLatitude, double northLatitude, double westLongitude, double eastLongitude) {
+    }
+
+    private record IdempotencyClaimResult(IdempotencyRecordEntity claimedRecord, RatingResponse replayResponse) {
     }
 }
