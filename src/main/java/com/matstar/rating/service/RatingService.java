@@ -1,7 +1,6 @@
 package com.matstar.rating.service;
 
 import com.matstar.rating.api.dto.MapRatingPageResponse;
-import com.matstar.rating.api.dto.MapRatingScope;
 import com.matstar.rating.api.dto.RatingCreateRequest;
 import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RatingResponse;
@@ -19,6 +18,7 @@ public class RatingService {
 
     private final RatingWriteService ratingWriteService;
     private final RatingQueryService ratingQueryService;
+    private final MapRatingQueryService mapRatingQueryService;
 
     public RatingResponse createRating(Long profileId, String idempotencyKey, RatingCreateRequest request) {
         return ratingWriteService.createRating(profileId, idempotencyKey, request);
@@ -48,6 +48,6 @@ public class RatingService {
             Long cursor,
             int limit
     ) {
-        return ratingQueryService.getMapRatings(profileId, bbox, scope, minScore, cursor, limit);
+        return mapRatingQueryService.getMapRatings(profileId, bbox, scope, minScore, cursor, limit);
     }
 }
