@@ -53,7 +53,6 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                 from FollowEntity follow
                 where follow.userId = :profileId
                   and follow.friendUserId = rating.profile.id
-                  and follow.status = :acceptedStatus
             )
             and not exists (
                 select 1
@@ -66,7 +65,6 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     List<RatingEntity> findVisibleFriendRatingsByRestaurantIdOrderByVisitedAtDescIdDesc(
             @Param("profileId") Long profileId,
             @Param("restaurantId") Long restaurantId,
-            @Param("acceptedStatus") String acceptedStatus,
             @Param("activeStatus") ProfileStatus activeStatus
     );
 
@@ -92,7 +90,6 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                         from FollowEntity follow
                         where follow.userId = :profileId
                           and follow.friendUserId = rating.profile.id
-                          and follow.status = :acceptedStatus
                     )
               )
               and rating.profile.status = :activeStatus
@@ -120,7 +117,6 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             @Param("eastLongitude") double eastLongitude,
             @Param("cursor") Long cursor,
             @Param("categoryKey") String categoryKey,
-            @Param("acceptedStatus") String acceptedStatus,
             @Param("activeStatus") ProfileStatus activeStatus,
             Pageable pageable
     );

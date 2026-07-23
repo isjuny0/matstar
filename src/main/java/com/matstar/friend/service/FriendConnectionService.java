@@ -124,10 +124,7 @@ public class FriendConnectionService {
     public List<FriendResponse> getFriends(Long profileId) {
         loadProfile(profileId);
 
-        List<FollowEntity> follows = followRepository.findAllByUserIdAndStatusOrderByAcceptedAtDesc(
-                profileId,
-                FollowEntity.ACCEPTED
-        );
+        List<FollowEntity> follows = followRepository.findAllByUserIdOrderByAcceptedAtDesc(profileId);
         Map<Long, ProfileEntity> profileById = new HashMap<>();
         profileRepository.findAllById(follows.stream().map(FollowEntity::getFriendUserId).toList())
                 .forEach(profile -> profileById.put(profile.getId(), profile));
