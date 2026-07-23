@@ -140,7 +140,7 @@ class RestaurantServiceTest {
                 "KAKAO",
                 "resolve-1",
                 "선택한 식당",
-                "한식",
+                "음식점 > 한식 > 국밥",
                 "부산 남구 용소로 34번길 17",
                 "부산 남구 대연동 123-4",
                 35.1341,
@@ -157,7 +157,8 @@ class RestaurantServiceTest {
         var savedRestaurant = restaurantRepository.findAll().get(0);
         assertThat(savedRestaurant.getProviderPlaceId()).isEqualTo("resolve-1");
         assertThat(savedRestaurant.getName()).isEqualTo("선택한 식당");
-        assertThat(savedRestaurant.getCategory()).isEqualTo("한식");
+        assertThat(savedRestaurant.getCategory()).isEqualTo("한식 > 국밥");
+        assertThat(savedRestaurant.getCategoryKey()).isEqualTo("한식");
         assertThat(savedRestaurant.getAddress()).isEqualTo("부산 남구 용소로 34번길 17");
         assertThat(savedRestaurant.getCadastralAddress()).isEqualTo("부산 남구 대연동 123-4");
     }

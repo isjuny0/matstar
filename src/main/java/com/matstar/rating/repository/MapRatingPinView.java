@@ -16,9 +16,5 @@ public interface MapRatingPinView {
 
     Double getLongitude();
 
-    Long getVisibleRatingCount();
-
-    Long getMyRatingCount();
-
     Double getAverageScore();
 }

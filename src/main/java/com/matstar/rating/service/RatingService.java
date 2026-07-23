@@ -43,8 +43,9 @@ public class RatingService {
             Long profileId,
             String bbox,
             Long cursor,
+            String category,
             int limit
     ) {
-        return mapRatingQueryService.getMapRatings(profileId, bbox, cursor, limit);
+        return mapRatingQueryService.getMapRatings(profileId, bbox, cursor, category, limit);
     }
 }

@@ -8,6 +8,7 @@ import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.auth.repository.RefreshTokenRepository;
+import com.matstar.auth.repository.RefreshTokenRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,7 @@ class AuthControllerTest {
 
     @BeforeEach
     void setUp() {
+        refreshTokenRepository.deleteAll();
         authIdentityRepository.deleteAll();
         profileRepository.deleteAll();
     }

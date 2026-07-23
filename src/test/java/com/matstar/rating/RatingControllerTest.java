@@ -642,6 +642,9 @@ class RatingControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.restaurantId").value(restaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.restaurantName").value(restaurant.getName()))
+                .andExpect(jsonPath("$.content.restaurantCategory").value(restaurant.getCategory()))
                 .andExpect(jsonPath("$.content.myRating.profileId").value(owner.profileId().intValue()))
                 .andExpect(jsonPath("$.content.myRating.nickname").value(owner.nickname()))
                 .andExpect(jsonPath("$.content.myRating.restaurantName").value(restaurant.getName()))
@@ -684,6 +687,9 @@ class RatingControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.myRating").value(nullValue()))
+                .andExpect(jsonPath("$.content.restaurantId").value(restaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.restaurantName").value(restaurant.getName()))
+                .andExpect(jsonPath("$.content.restaurantCategory").value(restaurant.getCategory()))
                 .andExpect(jsonPath("$.content.friendRatings.length()").value(1))
                 .andExpect(jsonPath("$.content.friendRatings[0].profileId").value(friend.profileId().intValue()))
                 .andExpect(jsonPath("$.content.friendRatings[0].nickname").value(friend.nickname()));
@@ -825,9 +831,14 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.items.length()").value(2))
                 .andExpect(jsonPath("$.content.items[0].restaurantId").value(ownerRestaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true))
+                .andExpect(jsonPath("$.content.items[0].name").value(ownerRestaurant.getName()))
+                .andExpect(jsonPath("$.content.items[0].category").value(ownerRestaurant.getCategory()))
+                .andExpect(jsonPath("$.content.items[0].regionKey").value("서울특별시"))
+                .andExpect(jsonPath("$.content.items[0].averageScore").value(4.5))
                 .andExpect(jsonPath("$.content.items[1].restaurantId").value(friendRestaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content.items[1].hasMyRating").value(false))
+                .andExpect(jsonPath("$.content.items[1].name").value(friendRestaurant.getName()))
+                .andExpect(jsonPath("$.content.items[1].category").value(friendRestaurant.getCategory()))
+                .andExpect(jsonPath("$.content.items[1].averageScore").value(5.0))
                 .andExpect(jsonPath("$.content.nextCursor").value(friendRestaurant.getId().intValue()))
                 .andExpect(jsonPath("$.content.hasNext").value(true));
 
@@ -840,7 +851,7 @@ class RatingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.items.length()").value(1))
                 .andExpect(jsonPath("$.content.items[0].restaurantId").value(mineRestaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true))
+                .andExpect(jsonPath("$.content.items[0].averageScore").value(4.5))
                 .andExpect(jsonPath("$.content.nextCursor").value(nullValue()));
     }
 
@@ -891,7 +902,7 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.items.length()").value(1))
                 .andExpect(jsonPath("$.content.items[0].restaurantId").value(restaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true));
+                .andExpect(jsonPath("$.content.items[0].averageScore").value(4.0));
     }
 
     @Test
@@ -944,14 +955,14 @@ class RatingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.items.length()").value(2))
                 .andExpect(jsonPath("$.content.items[0].restaurantId").value(ownerRestaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true))
+                .andExpect(jsonPath("$.content.items[0].averageScore").value(4.0))
                 .andExpect(jsonPath("$.content.items[1].restaurantId").value(friendRestaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content.items[1].hasMyRating").value(false));
+                .andExpect(jsonPath("$.content.items[1].averageScore").value(5.0));
     }
 
     @Test
-    @DisplayName("지도 영역 평점 조회는 주소와 regionKey를 함께 반환한다")
-    void getMapRatingsReturnsAddressAndRegionKey() throws Exception {
+    @DisplayName("지도 영역 평점 조회는 regionKey를 함께 반환한다")
+    void getMapRatingsReturnsRegionKey() throws Exception {
         // given
         RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
@@ -979,8 +990,59 @@ class RatingControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.items.length()").value(1))
-                .andExpect(jsonPath("$.content.items[0].address").value("부산 남구 용소로 34번길 17"))
+                .andExpect(jsonPath("$.content.items[0].name").value(restaurant.getName()))
+                .andExpect(jsonPath("$.content.items[0].category").value(restaurant.getCategory()))
                 .andExpect(jsonPath("$.content.items[0].regionKey").value("부산광역시 > 남구 > 대연동"));
+    }
+
+    @Test
+    @DisplayName("지도 영역 평점 조회는 카테고리로 필터링한다")
+    void getMapRatingsFiltersByCategory() throws Exception {
+        // given
+        RestaurantEntity lunchRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-category-1",
+                "카테고리 식당 1",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        RestaurantEntity cafeRestaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "map-rating-category-2",
+                "카테고리 식당 2",
+                "카페",
+                "서울",
+                37.5670,
+                126.9790
+        ));
+        AuthSession owner = loginAndGetSession("map-rating-category-owner");
+
+        postRating(owner.accessToken(), "map-rating-category-key-1", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0
+                }
+                """.formatted(lunchRestaurant.getId()));
+        postRating(owner.accessToken(), "map-rating-category-key-2", """
+                {
+                  "restaurantId": %d,
+                  "score": 3.5
+                }
+                """.formatted(cafeRestaurant.getId()));
+
+        // when
+        mockMvc.perform(get("/api/map/ratings")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("bbox", "126.9700,37.5600,126.9900,37.5800")
+                        .param("category", "한식")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.items.length()").value(1))
+                .andExpect(jsonPath("$.content.items[0].restaurantId").value(lunchRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.items[0].category").value("한식"));
     }
 
     @Test

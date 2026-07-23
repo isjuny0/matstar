@@ -87,6 +87,8 @@ class KakaoLocalRestaurantClientTest {
         assertThat(restaurants).hasSize(1);
         assertThat(restaurants.get(0).getProviderPlaceId()).isEqualTo("food-1");
         assertThat(restaurants.get(0).getName()).isEqualTo("국밥집");
+        assertThat(restaurants.get(0).getCategory()).isEqualTo("한식");
+        assertThat(restaurants.get(0).getCategoryKey()).isEqualTo("한식");
     }
 
     private static void respond(HttpExchange exchange, int statusCode, String body) throws IOException {

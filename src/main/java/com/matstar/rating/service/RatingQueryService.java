@@ -9,6 +9,7 @@ import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RestaurantRatingsResponse;
 import com.matstar.rating.repository.RatingRepository;
+import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -36,7 +37,7 @@ public class RatingQueryService {
     @Transactional(readOnly = true)
     public RestaurantRatingsResponse getRestaurantRatings(Long profileId, Long restaurantId) {
         loadProfile(profileId);
-        loadRestaurant(restaurantId);
+        RestaurantEntity restaurant = loadRestaurant(restaurantId);
         RatingListResponse myRating = ratingRepository.findMyByRestaurantIdAndProfileId(profileId, restaurantId)
                 .map(ratingResponseMapper::toRatingListResponse)
                 .orElse(null);
@@ -49,7 +50,13 @@ public class RatingQueryService {
                 .map(ratingResponseMapper::toRatingListResponse)
                 .toList();
 
-        return new RestaurantRatingsResponse(myRating, friendRatings);
+        return new RestaurantRatingsResponse(
+                restaurant.getId(),
+                restaurant.getName(),
+                restaurant.getCategory(),
+                myRating,
+                friendRatings
+        );
     }
 
     private ProfileEntity loadProfile(Long profileId) {
@@ -57,8 +64,8 @@ public class RatingQueryService {
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
     }
 
-    private void loadRestaurant(Long restaurantId) {
-        restaurantRepository.findById(restaurantId)
+    private RestaurantEntity loadRestaurant(Long restaurantId) {
+        return restaurantRepository.findById(restaurantId)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
     }
 

@@ -91,7 +91,7 @@ class JwtAuthenticationIntegrationTest {
                 37.5665,
                 126.9780
         );
-        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 300, 10))
+        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 200, 10))
                 .thenReturn(List.of(restaurant));
 
         String accessToken = loginAndGetAccessToken();

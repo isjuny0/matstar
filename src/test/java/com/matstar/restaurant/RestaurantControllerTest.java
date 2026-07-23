@@ -88,7 +88,7 @@ class RestaurantControllerTest {
                 37.5765,
                 126.9880
         );
-        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 300, 10))
+        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 200, 10))
                 .thenReturn(List.of(firstRestaurant, secondRestaurant));
 
         // when
@@ -106,7 +106,7 @@ class RestaurantControllerTest {
                 .andExpect(jsonPath("$.content[1].name").value("먼 식당"));
 
         assertThat(restaurantRepository.count()).isZero();
-        verify(kakaoLocalRestaurantClient).searchNearby(37.5665, 126.9780, 300, 10);
+        verify(kakaoLocalRestaurantClient).searchNearby(37.5665, 126.9780, 200, 10);
     }
 
     @Test
@@ -179,7 +179,7 @@ class RestaurantControllerTest {
     @DisplayName("주변 식당 조회는 반경과 limit를 카카오 상한으로 잘라 전달한다")
     void nearbyCapsRadiusAndLimitToKakaoMaximum() throws Exception {
         // given
-        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 300, 15))
+        when(kakaoLocalRestaurantClient.searchNearby(37.5665, 126.9780, 200, 15))
                 .thenReturn(List.of());
 
         // when
@@ -192,7 +192,7 @@ class RestaurantControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
-        verify(kakaoLocalRestaurantClient).searchNearby(37.5665, 126.9780, 300, 15);
+        verify(kakaoLocalRestaurantClient).searchNearby(37.5665, 126.9780, 200, 15);
     }
 
     @Test
