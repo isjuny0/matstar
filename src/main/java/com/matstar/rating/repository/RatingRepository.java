@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
 
@@ -31,18 +32,30 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             from RatingEntity rating
             join fetch rating.profile
             join fetch rating.restaurant
+            where rating.profile.id = :profileId
+              and rating.restaurant.id = :restaurantId
+            order by rating.visitedAt desc, rating.id desc
+            """)
+    Optional<RatingEntity> findMyByRestaurantIdAndProfileId(
+            @Param("profileId") Long profileId,
+            @Param("restaurantId") Long restaurantId
+    );
+
+    @Query("""
+            select distinct rating
+            from RatingEntity rating
+            join fetch rating.profile
+            join fetch rating.restaurant
             where rating.restaurant.id = :restaurantId
-            and (
-                rating.profile.id = :profileId
-                or exists (
-                    select 1
-                    from FollowEntity follow
-                    where follow.userId = :profileId
-                      and follow.friendUserId = rating.profile.id
-                      and follow.status = :acceptedStatus
-                )
-            )
+            and rating.profile.id <> :profileId
             and rating.profile.status = :activeStatus
+            and exists (
+                select 1
+                from FollowEntity follow
+                where follow.userId = :profileId
+                  and follow.friendUserId = rating.profile.id
+                  and follow.status = :acceptedStatus
+            )
             and not exists (
                 select 1
                 from BlockEntity block
@@ -51,7 +64,7 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             )
             order by rating.visitedAt desc, rating.id desc
             """)
-    List<RatingEntity> findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(
+    List<RatingEntity> findVisibleFriendRatingsByRestaurantIdOrderByVisitedAtDescIdDesc(
             @Param("profileId") Long profileId,
             @Param("restaurantId") Long restaurantId,
             @Param("acceptedStatus") String acceptedStatus,

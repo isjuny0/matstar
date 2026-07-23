@@ -37,21 +37,16 @@ public class RatingQueryService {
     public RestaurantRatingsResponse getRestaurantRatings(Long profileId, Long restaurantId) {
         loadProfile(profileId);
         loadRestaurant(restaurantId);
-        List<RatingListResponse> visibleRatings = ratingRepository.findVisibleByRestaurantIdOrderByVisitedAtDescIdDesc(
+        RatingListResponse myRating = ratingRepository.findMyByRestaurantIdAndProfileId(profileId, restaurantId)
+                .map(ratingResponseMapper::toRatingListResponse)
+                .orElse(null);
+        List<RatingListResponse> friendRatings = ratingRepository.findVisibleFriendRatingsByRestaurantIdOrderByVisitedAtDescIdDesc(
                         profileId,
                         restaurantId,
                         FollowEntity.ACCEPTED,
                         ProfileStatus.ACTIVE
                 ).stream()
                 .map(ratingResponseMapper::toRatingListResponse)
-                .toList();
-
-        RatingListResponse myRating = visibleRatings.stream()
-                .filter(rating -> rating.profileId().equals(profileId))
-                .findFirst()
-                .orElse(null);
-        List<RatingListResponse> friendRatings = visibleRatings.stream()
-                .filter(rating -> !rating.profileId().equals(profileId))
                 .toList();
 
         return new RestaurantRatingsResponse(myRating, friendRatings);
