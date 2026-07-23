@@ -84,7 +84,7 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             where rating.restaurant.latitude between :southLatitude and :northLatitude
               and rating.restaurant.longitude between :westLongitude and :eastLongitude
               and (:cursor is null or rating.restaurant.id > :cursor)
-              and (:category is null or rating.restaurant.category = :category)
+              and (:categoryKey is null or rating.restaurant.categoryKey = :categoryKey)
               and (
                     rating.profile.id = :profileId
                     or exists (
@@ -119,7 +119,7 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             @Param("westLongitude") double westLongitude,
             @Param("eastLongitude") double eastLongitude,
             @Param("cursor") Long cursor,
-            @Param("category") String category,
+            @Param("categoryKey") String categoryKey,
             @Param("acceptedStatus") String acceptedStatus,
             @Param("activeStatus") ProfileStatus activeStatus,
             Pageable pageable

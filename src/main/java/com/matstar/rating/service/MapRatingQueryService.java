@@ -10,6 +10,7 @@ import com.matstar.rating.api.dto.MapRatingPageResponse;
 import com.matstar.rating.api.dto.MapRatingPinResponse;
 import com.matstar.rating.repository.MapRatingPinView;
 import com.matstar.rating.repository.RatingRepository;
+import com.matstar.restaurant.support.RestaurantCategoryNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -47,7 +48,7 @@ public class MapRatingQueryService {
                 bounds.westLongitude(),
                 bounds.eastLongitude(),
                 cursor,
-                normalizeCategory(category),
+                normalizeCategoryKey(category),
                 FollowEntity.ACCEPTED,
                 ProfileStatus.ACTIVE,
                 PageRequest.of(0, limit + 1)
@@ -73,8 +74,8 @@ public class MapRatingQueryService {
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
     }
 
-    private String normalizeCategory(String category) {
-        return StringUtils.hasText(category) ? category.trim() : null;
+    private String normalizeCategoryKey(String category) {
+        return StringUtils.hasText(category) ? RestaurantCategoryNormalizer.normalizeCategoryKey(category) : null;
     }
 
     private MapRatingBounds parseBounds(String bbox) {

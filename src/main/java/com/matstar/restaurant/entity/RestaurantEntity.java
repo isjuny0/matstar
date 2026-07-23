@@ -10,6 +10,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import com.matstar.restaurant.support.RestaurantCategoryNormalizer;
 
 import java.time.Instant;
 
@@ -34,6 +35,9 @@ public class RestaurantEntity {
 
     @Column(length = 80)
     private String category;
+
+    @Column(name = "category_key", length = 30)
+    private String categoryKey;
 
     @Column(length = 300)
     private String address;
@@ -78,7 +82,8 @@ public class RestaurantEntity {
         this.provider = provider;
         this.providerPlaceId = providerPlaceId;
         this.name = name;
-        this.category = category;
+        this.category = RestaurantCategoryNormalizer.normalizeDisplayCategory(category);
+        this.categoryKey = RestaurantCategoryNormalizer.normalizeCategoryKey(category);
         this.address = address;
         this.cadastralAddress = cadastralAddress;
         this.latitude = latitude;
@@ -105,7 +110,8 @@ public class RestaurantEntity {
             Double longitude
     ) {
         this.name = name;
-        this.category = category;
+        this.category = RestaurantCategoryNormalizer.normalizeDisplayCategory(category);
+        this.categoryKey = RestaurantCategoryNormalizer.normalizeCategoryKey(category);
         this.address = address;
         this.cadastralAddress = cadastralAddress;
         this.latitude = latitude;
