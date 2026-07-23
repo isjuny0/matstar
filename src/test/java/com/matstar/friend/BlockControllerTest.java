@@ -21,8 +21,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import com.matstar.support.TestDatabaseCleaner;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -73,16 +75,12 @@ class BlockControllerTest {
     @Autowired
     private RestaurantRepository restaurantRepository;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @BeforeEach
     void setUp() {
-        ratingRepository.deleteAll();
-        blockRepository.deleteAll();
-        followRepository.deleteAll();
-        inviteLinkRepository.deleteAll();
-        idempotencyRecordRepository.deleteAll();
-        authIdentityRepository.deleteAll();
-        profileRepository.deleteAll();
-        restaurantRepository.deleteAll();
+        TestDatabaseCleaner.clean(jdbcTemplate);
     }
 
     @Test

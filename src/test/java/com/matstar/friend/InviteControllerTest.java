@@ -19,6 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import com.matstar.support.TestDatabaseCleaner;
 
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -63,10 +64,7 @@ class InviteControllerTest {
 
     @BeforeEach
     void setUp() {
-        followRepository.deleteAll();
-        inviteLinkRepository.deleteAll();
-        authIdentityRepository.deleteAll();
-        profileRepository.deleteAll();
+        TestDatabaseCleaner.clean(jdbcTemplate);
     }
 
     @Test
