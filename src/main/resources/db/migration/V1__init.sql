@@ -15,7 +15,6 @@ CREATE TABLE restaurants (
     provider_place_id VARCHAR(100) NOT NULL,
     name VARCHAR(150) NOT NULL,
     category VARCHAR(80),
-    category_key VARCHAR(30),
     address VARCHAR(300),
     latitude DOUBLE PRECISION NOT NULL,
     longitude DOUBLE PRECISION NOT NULL,
@@ -25,7 +24,6 @@ CREATE TABLE restaurants (
 );
 
 CREATE INDEX idx_restaurants_location ON restaurants (latitude, longitude);
-CREATE INDEX idx_restaurants_category_key ON restaurants (category_key);
 
 CREATE TABLE ratings (
     id BIGSERIAL PRIMARY KEY,

@@ -84,7 +84,13 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             where rating.restaurant.latitude between :southLatitude and :northLatitude
               and rating.restaurant.longitude between :westLongitude and :eastLongitude
               and (:cursor is null or rating.restaurant.id > :cursor)
-              and (:categoryKey is null or rating.restaurant.categoryKey = :categoryKey)
+              and (
+                    :categoryKey is null
+                    or rating.restaurant.categoryKey = :categoryKey
+                    or rating.restaurant.category = :categoryKey
+                    or rating.restaurant.category like concat(:categoryKey, '%')
+                    or rating.restaurant.category like concat('음식점 > ', :categoryKey, '%')
+              )
               and (
                     rating.profile.id = :profileId
                     or exists (
