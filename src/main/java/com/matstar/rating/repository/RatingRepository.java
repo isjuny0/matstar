@@ -73,6 +73,9 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     @Query("""
             select
                 rating.restaurant.id as restaurantId,
+                rating.restaurant.category as category,
+                rating.restaurant.address as address,
+                rating.restaurant.cadastralAddress as cadastralAddress,
                 rating.restaurant.latitude as latitude,
                 rating.restaurant.longitude as longitude,
                 avg(rating.score) as averageScore
@@ -99,6 +102,9 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
               )
             group by
                 rating.restaurant.id,
+                rating.restaurant.category,
+                rating.restaurant.address,
+                rating.restaurant.cadastralAddress,
                 rating.restaurant.latitude,
                 rating.restaurant.longitude
             order by rating.restaurant.id asc

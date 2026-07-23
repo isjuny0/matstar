@@ -825,8 +825,12 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.items.length()").value(2))
                 .andExpect(jsonPath("$.content.items[0].restaurantId").value(ownerRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.items[0].category").value("한식"))
+                .andExpect(jsonPath("$.content.items[0].regionKey").value("서울특별시"))
                 .andExpect(jsonPath("$.content.items[0].averageScore").value(4.5))
                 .andExpect(jsonPath("$.content.items[1].restaurantId").value(friendRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.items[1].category").value("양식"))
+                .andExpect(jsonPath("$.content.items[1].regionKey").value("서울특별시"))
                 .andExpect(jsonPath("$.content.items[1].averageScore").value(5.0))
                 .andExpect(jsonPath("$.content.nextCursor").value(friendRestaurant.getId().intValue()))
                 .andExpect(jsonPath("$.content.hasNext").value(true));
@@ -959,6 +963,7 @@ class RatingControllerTest {
                 "행정동 식당",
                 "한식",
                 "부산 남구 용소로 34번길 17",
+                "부산 남구 대연동 123-4",
                 35.1532,
                 129.1187
         ));
@@ -987,6 +992,8 @@ class RatingControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.items.length()").value(1))
+                .andExpect(jsonPath("$.content.items[0].category").value("한식"))
+                .andExpect(jsonPath("$.content.items[0].regionKey").value("부산광역시 > 남구 > 대연동"))
                 .andExpect(jsonPath("$.content.items[0].averageScore").value(4.3));
     }
 

@@ -4,6 +4,12 @@ public interface MapRatingPinView {
 
     Long getRestaurantId();
 
+    String getCategory();
+
+    String getAddress();
+
+    String getCadastralAddress();
+
     Double getLatitude();
 
     Double getLongitude();
