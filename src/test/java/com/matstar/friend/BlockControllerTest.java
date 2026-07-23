@@ -262,9 +262,7 @@ class BlockControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.items.length()").value(1))
                 .andExpect(jsonPath("$.content.items[0].restaurantId").value(restaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content.items[0].visibleRatingCount").value(1))
-                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true))
-                .andExpect(jsonPath("$.content.items[0].friendRatingCount").value(0));
+                .andExpect(jsonPath("$.content.items[0].averageScore").value(4.0));
     }
 
     private String createInviteToken(String accessToken) throws Exception {
