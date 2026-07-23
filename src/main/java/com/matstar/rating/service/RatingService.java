@@ -9,7 +9,6 @@ import com.matstar.rating.api.dto.RestaurantRatingsResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -43,11 +42,9 @@ public class RatingService {
     public MapRatingPageResponse getMapRatings(
             Long profileId,
             String bbox,
-            String scope,
-            BigDecimal minScore,
             Long cursor,
             int limit
     ) {
-        return mapRatingQueryService.getMapRatings(profileId, bbox, scope, minScore, cursor, limit);
+        return mapRatingQueryService.getMapRatings(profileId, bbox, cursor, limit);
     }
 }

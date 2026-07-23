@@ -8,7 +8,6 @@ import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.api.dto.MapRatingPageResponse;
 import com.matstar.rating.api.dto.MapRatingPinResponse;
-import com.matstar.rating.api.dto.MapRatingScope;
 import com.matstar.rating.repository.MapRatingPinView;
 import com.matstar.rating.repository.RatingRepository;
 import lombok.RequiredArgsConstructor;
@@ -17,17 +16,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class MapRatingQueryService {
-
-    private static final BigDecimal MAX_SCORE = BigDecimal.valueOf(5.0);
-    private static final BigDecimal MIN_SCORE = BigDecimal.valueOf(1.0);
-    private static final BigDecimal HALF_STEP = BigDecimal.valueOf(0.5);
 
     private final ProfileRepository profileRepository;
     private final RatingRepository ratingRepository;
@@ -37,16 +31,12 @@ public class MapRatingQueryService {
     public MapRatingPageResponse getMapRatings(
             Long profileId,
             String bbox,
-            String scope,
-            BigDecimal minScore,
             Long cursor,
             int limit
     ) {
         loadProfile(profileId);
 
         MapRatingBounds bounds = parseBounds(bbox);
-        MapRatingScope mapScope = MapRatingScope.from(scope);
-        validateScore(minScore);
         validateLimit(limit);
 
         List<MapRatingPinView> rows = ratingRepository.findVisibleRatingPinsByViewport(
@@ -55,9 +45,7 @@ public class MapRatingQueryService {
                 bounds.northLatitude(),
                 bounds.westLongitude(),
                 bounds.eastLongitude(),
-                minScore,
                 cursor,
-                mapScope.name(),
                 FollowEntity.ACCEPTED,
                 ProfileStatus.ACTIVE,
                 PageRequest.of(0, limit + 1)
@@ -74,15 +62,6 @@ public class MapRatingQueryService {
 
     private void validateLimit(int limit) {
         if (limit <= 0) {
-            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
-        }
-    }
-
-    private void validateScore(BigDecimal score) {
-        if (score == null
-                || score.compareTo(MIN_SCORE) < 0
-                || score.compareTo(MAX_SCORE) > 0
-                || score.remainder(HALF_STEP).compareTo(BigDecimal.ZERO) != 0) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
     }

@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -86,7 +85,6 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             from RatingEntity rating
             where rating.restaurant.latitude between :southLatitude and :northLatitude
               and rating.restaurant.longitude between :westLongitude and :eastLongitude
-              and rating.score >= :minScore
               and (:cursor is null or rating.restaurant.id > :cursor)
               and (
                     rating.profile.id = :profileId
@@ -105,11 +103,6 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                     where (block.blockerId = :profileId and block.blockedId = rating.profile.id)
                        or (block.blockerId = rating.profile.id and block.blockedId = :profileId)
               )
-              and (
-                    :scope = 'ALL'
-                    or (:scope = 'MINE' and rating.profile.id = :profileId)
-                    or (:scope = 'FRIENDS' and rating.profile.id <> :profileId)
-              )
             group by
                 rating.restaurant.id,
                 rating.restaurant.name,
@@ -126,9 +119,7 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             @Param("northLatitude") double northLatitude,
             @Param("westLongitude") double westLongitude,
             @Param("eastLongitude") double eastLongitude,
-            @Param("minScore") BigDecimal minScore,
             @Param("cursor") Long cursor,
-            @Param("scope") String scope,
             @Param("acceptedStatus") String acceptedStatus,
             @Param("activeStatus") ProfileStatus activeStatus,
             Pageable pageable

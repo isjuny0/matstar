@@ -737,8 +737,8 @@ class RatingControllerTest {
     }
 
     @Test
-    @DisplayName("지도 영역 평점 조회는 bbox, scope, minScore를 반영해 식당 단위로 반환한다")
-    void getMapRatingsReturnsRestaurantPinsByViewportAndFilter() throws Exception {
+    @DisplayName("지도 영역 평점 조회는 bbox와 limit을 반영해 식당 단위로 반환한다")
+    void getMapRatingsReturnsRestaurantPinsByViewport() throws Exception {
         // given
         RestaurantEntity ownerRestaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
@@ -819,41 +819,28 @@ class RatingControllerTest {
         mockMvc.perform(get("/api/map/ratings")
                         .header("Authorization", "Bearer " + owner.accessToken())
                         .param("bbox", bbox)
-                        .param("scope", "ALL")
-                        .param("minScore", "4.5")
                         .param("limit", "2"))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.items.length()").value(2))
                 .andExpect(jsonPath("$.content.items[0].restaurantId").value(ownerRestaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content.items[0].visibleRatingCount").value(1))
-                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(false))
-                .andExpect(jsonPath("$.content.items[0].friendRatingCount").value(1))
-                .andExpect(jsonPath("$.content.items[0].averageScore").value(5.0))
+                .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true))
                 .andExpect(jsonPath("$.content.items[1].restaurantId").value(friendRestaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content.items[1].visibleRatingCount").value(1))
                 .andExpect(jsonPath("$.content.items[1].hasMyRating").value(false))
-                .andExpect(jsonPath("$.content.items[1].friendRatingCount").value(1))
-                .andExpect(jsonPath("$.content.items[1].averageScore").value(5.0))
                 .andExpect(jsonPath("$.content.nextCursor").value(friendRestaurant.getId().intValue()))
                 .andExpect(jsonPath("$.content.hasNext").value(true));
 
         mockMvc.perform(get("/api/map/ratings")
                         .header("Authorization", "Bearer " + owner.accessToken())
                         .param("bbox", bbox)
-                        .param("scope", "ALL")
-                        .param("minScore", "4.5")
                         .param("cursor", String.valueOf(friendRestaurant.getId()))
                         .param("limit", "2"))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.items.length()").value(1))
                 .andExpect(jsonPath("$.content.items[0].restaurantId").value(mineRestaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content.items[0].visibleRatingCount").value(1))
                 .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true))
-                .andExpect(jsonPath("$.content.items[0].friendRatingCount").value(0))
-                .andExpect(jsonPath("$.content.items[0].averageScore").value(4.5))
                 .andExpect(jsonPath("$.content.nextCursor").value(nullValue()));
     }
 
@@ -898,22 +885,18 @@ class RatingControllerTest {
         mockMvc.perform(get("/api/map/ratings")
                         .header("Authorization", "Bearer " + owner.accessToken())
                         .param("bbox", "126.9700,37.5600,126.9900,37.5800")
-                        .param("scope", "ALL")
-                        .param("minScore", "1.0")
                         .param("limit", "10"))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.items.length()").value(1))
                 .andExpect(jsonPath("$.content.items[0].restaurantId").value(restaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content.items[0].visibleRatingCount").value(1))
-                .andExpect(jsonPath("$.content.items[0].friendRatingCount").value(0))
                 .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true));
     }
 
     @Test
-    @DisplayName("지도 영역 평점 조회는 scope가 내 평가만일 때 내 평점만 반환한다")
-    void getMapRatingsFiltersByMineScope() throws Exception {
+    @DisplayName("지도 영역 평점 조회는 bbox 내의 내 평점과 친구 평점을 모두 반환한다")
+    void getMapRatingsReturnsVisibleRatingsInViewport() throws Exception {
         // given
         RestaurantEntity ownerRestaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
@@ -956,15 +939,14 @@ class RatingControllerTest {
         mockMvc.perform(get("/api/map/ratings")
                         .header("Authorization", "Bearer " + owner.accessToken())
                         .param("bbox", "126.9700,37.5600,126.9900,37.5800")
-                        .param("scope", "MINE")
-                        .param("minScore", "1.0")
                         .param("limit", "10"))
                 // then
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.items.length()").value(1))
+                .andExpect(jsonPath("$.content.items.length()").value(2))
                 .andExpect(jsonPath("$.content.items[0].restaurantId").value(ownerRestaurant.getId().intValue()))
                 .andExpect(jsonPath("$.content.items[0].hasMyRating").value(true))
-                .andExpect(jsonPath("$.content.items[0].friendRatingCount").value(0));
+                .andExpect(jsonPath("$.content.items[1].restaurantId").value(friendRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.items[1].hasMyRating").value(false));
     }
 
     @Test
@@ -993,8 +975,6 @@ class RatingControllerTest {
         mockMvc.perform(get("/api/map/ratings")
                         .header("Authorization", "Bearer " + owner.accessToken())
                         .param("bbox", "129.1100,35.1500,129.1300,35.1600")
-                        .param("scope", "ALL")
-                        .param("minScore", "1.0")
                         .param("limit", "10"))
                 // then
                 .andExpect(status().isOk())
@@ -1029,8 +1009,6 @@ class RatingControllerTest {
         mockMvc.perform(get("/api/map/ratings")
                         .header("Authorization", "Bearer " + owner.accessToken())
                         .param("bbox", "127.1000,37.4000,127.1200,37.4100")
-                        .param("scope", "ALL")
-                        .param("minScore", "1.0")
                         .param("limit", "10"))
                 // then
                 .andExpect(status().isOk())
@@ -1048,26 +1026,6 @@ class RatingControllerTest {
         mockMvc.perform(get("/api/map/ratings")
                         .header("Authorization", "Bearer " + owner.accessToken())
                         .param("bbox", "126.9700,37.5800,126.9900,37.5600")
-                        .param("scope", "ALL")
-                        .param("minScore", "1.0")
-                        .param("limit", "10"))
-                // then
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
-    }
-
-    @Test
-    @DisplayName("지도 영역 평점 조회는 숫자형 쿼리 파라미터 타입 오류를 거부한다")
-    void getMapRatingsRejectsTypeMismatchQueryParams() throws Exception {
-        // given
-        AuthSession owner = loginAndGetSession("map-rating-type-mismatch-owner");
-
-        // when
-        mockMvc.perform(get("/api/map/ratings")
-                        .header("Authorization", "Bearer " + owner.accessToken())
-                        .param("bbox", "126.9700,37.5600,126.9900,37.5800")
-                        .param("scope", "ALL")
-                        .param("minScore", "abc")
                         .param("limit", "10"))
                 // then
                 .andExpect(status().isBadRequest())
@@ -1084,8 +1042,6 @@ class RatingControllerTest {
         mockMvc.perform(get("/api/map/ratings")
                         .header("Authorization", "Bearer " + owner.accessToken())
                         .param("bbox", "200,100,300,150")
-                        .param("scope", "ALL")
-                        .param("minScore", "1.0")
                         .param("limit", "10"))
                 // then
                 .andExpect(status().isBadRequest())
@@ -1102,8 +1058,6 @@ class RatingControllerTest {
         mockMvc.perform(get("/api/map/ratings")
                         .header("Authorization", "Bearer " + owner.accessToken())
                         .param("bbox", "NaN,37.5600,126.9900,37.5800")
-                        .param("scope", "ALL")
-                        .param("minScore", "1.0")
                         .param("limit", "10"))
                 // then
                 .andExpect(status().isBadRequest())

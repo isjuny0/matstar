@@ -258,8 +258,6 @@ class BlockControllerTest {
         mockMvc.perform(get("/api/map/ratings")
                         .header("Authorization", "Bearer " + blocker.accessToken())
                         .param("bbox", "126.9700,37.5600,126.9900,37.5800")
-                        .param("scope", "ALL")
-                        .param("minScore", "1.0")
                         .param("limit", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.items.length()").value(1))
