@@ -27,7 +27,7 @@ import java.util.List;
 public class RestaurantController {
 
     private static final int MAX_LIMIT = 15;
-    private static final int MAX_RADIUS_METERS = 300;
+    private static final int MAX_RADIUS_METERS = 200;
 
     private final RestaurantService restaurantService;
 
