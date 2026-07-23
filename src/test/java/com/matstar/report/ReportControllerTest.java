@@ -26,11 +26,13 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import com.matstar.support.TestDatabaseCleaner;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -77,18 +79,15 @@ class ReportControllerTest {
     @Autowired
     private InviteLinkRepository inviteLinkRepository;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @MockBean
     private JavaMailSender javaMailSender;
 
     @BeforeEach
     void setUp() {
-        reportRepository.deleteAll();
-        ratingRepository.deleteAll();
-        followRepository.deleteAll();
-        inviteLinkRepository.deleteAll();
-        authIdentityRepository.deleteAll();
-        profileRepository.deleteAll();
-        restaurantRepository.deleteAll();
+        TestDatabaseCleaner.clean(jdbcTemplate);
     }
 
     @Test

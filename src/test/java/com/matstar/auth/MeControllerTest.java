@@ -28,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import com.matstar.support.TestDatabaseCleaner;
 
 import java.math.BigDecimal;
 
@@ -80,15 +81,7 @@ class MeControllerTest {
 
     @BeforeEach
     void setUp() {
-        reportRepository.deleteAll();
-        ratingRepository.deleteAll();
-        jdbcTemplate.execute("delete from blocks");
-        followRepository.deleteAll();
-        inviteLinkRepository.deleteAll();
-        idempotencyRecordRepository.deleteAll();
-        authIdentityRepository.deleteAll();
-        profileRepository.deleteAll();
-        restaurantRepository.deleteAll();
+        TestDatabaseCleaner.clean(jdbcTemplate);
     }
 
     @Test

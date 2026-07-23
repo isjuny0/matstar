@@ -13,7 +13,9 @@ import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import com.matstar.support.TestDatabaseCleaner;
 
 import java.util.List;
 import java.util.Optional;
@@ -46,14 +48,15 @@ class RestaurantServiceTest {
     @Autowired
     private IdempotencyRecordRepository idempotencyRecordRepository;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @MockBean
     private KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
 
     @BeforeEach
     void setUp() {
-        ratingRepository.deleteAll();
-        idempotencyRecordRepository.deleteAll();
-        restaurantRepository.deleteAll();
+        TestDatabaseCleaner.clean(jdbcTemplate);
         restaurantSearchCacheService.clear();
     }
 
