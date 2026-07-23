@@ -42,8 +42,6 @@ public class RatingResponseMapper {
     }
 
     public MapRatingPinResponse toMapRatingPinResponse(MapRatingPinView pinView) {
-        long visibleRatingCount = pinView.getVisibleRatingCount() == null ? 0L : pinView.getVisibleRatingCount();
-        long myRatingCount = pinView.getMyRatingCount() == null ? 0L : pinView.getMyRatingCount();
         BigDecimal averageScore = pinView.getAverageScore() == null
                 ? null
                 : BigDecimal.valueOf(pinView.getAverageScore()).setScale(1, RoundingMode.HALF_UP);
@@ -54,13 +52,9 @@ public class RatingResponseMapper {
                 pinView.getRestaurantId(),
                 pinView.getName(),
                 pinView.getCategory(),
-                address,
                 resolveRegionKey(firstNonBlank(cadastralAddress, address)),
                 pinView.getLatitude(),
                 pinView.getLongitude(),
-                visibleRatingCount,
-                myRatingCount > 0,
-                visibleRatingCount - myRatingCount,
                 averageScore
         );
     }

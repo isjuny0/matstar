@@ -30,6 +30,7 @@ public class MapRatingController {
             @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
             @NotBlank @RequestParam String bbox,
             @RequestParam(required = false) Long cursor,
+            @RequestParam(required = false) String category,
             @Positive @RequestParam(defaultValue = "30") int limit
     ) {
         return ResponseDto.ofSuccess(
@@ -38,6 +39,7 @@ public class MapRatingController {
                         authenticatedProfile.profileId(),
                         bbox,
                         cursor,
+                        category,
                         Math.min(limit, MAX_LIMIT)
                 )
         );

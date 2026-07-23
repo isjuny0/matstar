@@ -79,13 +79,12 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
                 rating.restaurant.cadastralAddress as cadastralAddress,
                 rating.restaurant.latitude as latitude,
                 rating.restaurant.longitude as longitude,
-                count(rating.id) as visibleRatingCount,
-                sum(case when rating.profile.id = :profileId then 1 else 0 end) as myRatingCount,
                 avg(rating.score) as averageScore
             from RatingEntity rating
             where rating.restaurant.latitude between :southLatitude and :northLatitude
               and rating.restaurant.longitude between :westLongitude and :eastLongitude
               and (:cursor is null or rating.restaurant.id > :cursor)
+              and (:category is null or rating.restaurant.category = :category)
               and (
                     rating.profile.id = :profileId
                     or exists (
@@ -120,6 +119,7 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             @Param("westLongitude") double westLongitude,
             @Param("eastLongitude") double eastLongitude,
             @Param("cursor") Long cursor,
+            @Param("category") String category,
             @Param("acceptedStatus") String acceptedStatus,
             @Param("activeStatus") ProfileStatus activeStatus,
             Pageable pageable

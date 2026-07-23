@@ -32,6 +32,7 @@ public class MapRatingQueryService {
             Long profileId,
             String bbox,
             Long cursor,
+            String category,
             int limit
     ) {
         loadProfile(profileId);
@@ -46,6 +47,7 @@ public class MapRatingQueryService {
                 bounds.westLongitude(),
                 bounds.eastLongitude(),
                 cursor,
+                normalizeCategory(category),
                 FollowEntity.ACCEPTED,
                 ProfileStatus.ACTIVE,
                 PageRequest.of(0, limit + 1)
@@ -69,6 +71,10 @@ public class MapRatingQueryService {
     private ProfileEntity loadProfile(Long profileId) {
         return profileRepository.findById(profileId)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+    }
+
+    private String normalizeCategory(String category) {
+        return StringUtils.hasText(category) ? category.trim() : null;
     }
 
     private MapRatingBounds parseBounds(String bbox) {
