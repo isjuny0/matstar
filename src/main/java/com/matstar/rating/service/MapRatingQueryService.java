@@ -3,7 +3,6 @@ package com.matstar.rating.service;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.auth.entity.ProfileStatus;
 import com.matstar.auth.repository.ProfileRepository;
-import com.matstar.friend.entity.FollowEntity;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.api.dto.MapRatingPageResponse;
@@ -49,7 +48,6 @@ public class MapRatingQueryService {
                 bounds.eastLongitude(),
                 cursor,
                 normalizeCategoryKey(category),
-                FollowEntity.ACCEPTED,
                 ProfileStatus.ACTIVE,
                 PageRequest.of(0, limit + 1)
         );

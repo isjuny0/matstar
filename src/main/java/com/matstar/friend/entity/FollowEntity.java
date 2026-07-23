@@ -19,8 +19,6 @@ import java.time.Instant;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class FollowEntity {
 
-    public static final String ACCEPTED = "ACCEPTED";
-
     @Id
     @Column(name = "follower_id", nullable = false)
     private Long userId;
@@ -28,9 +26,6 @@ public class FollowEntity {
     @Id
     @Column(name = "following_id", nullable = false)
     private Long friendUserId;
-
-    @Column(nullable = false, length = 30)
-    private String status;
 
     @Column(name = "accepted_at")
     private Instant acceptedAt;
@@ -41,7 +36,6 @@ public class FollowEntity {
     public FollowEntity(Long userId, Long friendUserId, Instant acceptedAt) {
         this.userId = userId;
         this.friendUserId = friendUserId;
-        this.status = ACCEPTED;
         this.acceptedAt = acceptedAt;
     }
 
@@ -51,10 +45,7 @@ public class FollowEntity {
         if (createdAt == null) {
             createdAt = now;
         }
-        if (status == null) {
-            status = ACCEPTED;
-        }
-        if (acceptedAt == null && ACCEPTED.equals(status)) {
+        if (acceptedAt == null) {
             acceptedAt = createdAt;
         }
     }

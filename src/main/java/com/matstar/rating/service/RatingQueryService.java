@@ -3,7 +3,6 @@ package com.matstar.rating.service;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.auth.entity.ProfileStatus;
 import com.matstar.auth.repository.ProfileRepository;
-import com.matstar.friend.entity.FollowEntity;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.api.dto.RatingListResponse;
@@ -44,7 +43,6 @@ public class RatingQueryService {
         List<RatingListResponse> friendRatings = ratingRepository.findVisibleFriendRatingsByRestaurantIdOrderByVisitedAtDescIdDesc(
                         profileId,
                         restaurantId,
-                        FollowEntity.ACCEPTED,
                         ProfileStatus.ACTIVE
                 ).stream()
                 .map(ratingResponseMapper::toRatingListResponse)
