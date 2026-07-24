@@ -41,7 +41,7 @@ public class AccountDeletionService {
         refreshTokenService.revokeByProfileId(profileId);
         idempotencyRecordRepository.deleteByIdUserId(profileId);
         followRepository.deleteByUserIdOrFriendUserId(profileId, profileId);
-        blockRepository.deleteByProfileId(profileId);
+        blockRepository.deleteByProfileIdInEitherDirection(profileId);
         inviteLinkRepository.deleteByInviterId(profileId);
         reportRepository.deleteByReporterId(profileId);
         ratingRepository.deleteByProfileId(profileId);
