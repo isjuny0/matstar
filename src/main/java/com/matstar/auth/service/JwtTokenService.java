@@ -45,10 +45,9 @@ public class JwtTokenService {
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("iss", authProperties.issuer());
-        payload.put("sub", "profile:" + profile.getId());
+        payload.put("sub", String.valueOf(profile.getId()));
         payload.put("iat", issuedAt.getEpochSecond());
         payload.put("exp", expiresAt.getEpochSecond());
-        payload.put("profile_id", profile.getId());
 
         try {
             String encodedHeader = encode(objectMapper.writeValueAsBytes(header));
@@ -77,7 +76,7 @@ public class JwtTokenService {
             validateIssuer(payload);
             validateExpiration(payload);
 
-            Long profileId = resolveLongClaim(payload.get("profile_id"));
+            Long profileId = resolveLongClaim(payload.get("sub"));
             ProfileEntity profile = profileRepository.findById(profileId)
                     .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
             if (!profile.isActive()) {
