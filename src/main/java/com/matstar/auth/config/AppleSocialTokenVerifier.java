@@ -51,8 +51,7 @@ public class AppleSocialTokenVerifier implements SocialTokenVerifier {
         try {
             Jwt jwt = jwtDecoder.decode(externalToken);
             String subject = jwt.getSubject();
-            String email = jwt.getClaimAsString("email");
-            return new SocialPrincipal(subject, email, null, null);
+            return new SocialPrincipal(subject, null, null);
         } catch (JwtException ex) {
             throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
         }

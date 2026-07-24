@@ -65,9 +65,8 @@ public class KakaoSocialTokenVerifier implements SocialTokenVerifier {
             Map<String, Object> profile = kakaoAccount == null ? null : castMap(kakaoAccount.get("profile"));
             String nickname = profile == null ? null : stringValue(profile.get("nickname"));
             String avatarUrl = profile == null ? null : stringValue(profile.get("profile_image_url"));
-            String email = stringValue(kakaoAccount == null ? null : kakaoAccount.get("email"));
 
-            return new SocialPrincipal(subject, email, nickname, avatarUrl);
+            return new SocialPrincipal(subject, nickname, avatarUrl);
         } catch (RestClientResponseException ex) {
             if (isUnauthorized(ex)) {
                 log.warn("Kakao token verification failed with unauthorized response: status={}", ex.getStatusCode());

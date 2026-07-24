@@ -45,7 +45,6 @@ class KakaoSocialTokenVerifierTest {
         SocialPrincipal principal = verifier.verify(TOKEN);
 
         assertThat(principal.subject()).isEqualTo("123456");
-        assertThat(principal.email()).isEqualTo("juny@example.com");
         assertThat(principal.nickname()).isEqualTo("준영");
         assertThat(principal.avatarUrl()).isEqualTo("https://example.com/avatar.png");
         server.verify();

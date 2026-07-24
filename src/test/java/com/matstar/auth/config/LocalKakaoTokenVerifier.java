@@ -38,7 +38,6 @@ public class LocalKakaoTokenVerifier implements SocialTokenVerifier {
 
         return new SocialPrincipal(
                 LocalTokenVerifierHelper.resolveSubject(AuthProvider.KAKAO, externalToken),
-                null,
                 LocalTokenVerifierHelper.resolveNickname(AuthProvider.KAKAO, externalToken),
                 null
         );

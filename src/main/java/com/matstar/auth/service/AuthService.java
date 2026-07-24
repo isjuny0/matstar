@@ -72,7 +72,7 @@ public class AuthService {
                 savedProfile,
                 provider.name(),
                 principal.subject(),
-                principal.email()
+                null
         );
         return authIdentityRepository.save(identity);
     }
