@@ -1,6 +1,6 @@
 package com.matstar.auth.token.filter;
 
-import com.matstar.auth.profile.ProfilePrincipal;
+import com.matstar.auth.profile.principal.ProfilePrincipal;
 import com.matstar.auth.token.service.JwtTokenService;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.ErrorCode;

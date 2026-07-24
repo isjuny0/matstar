@@ -1,6 +1,6 @@
 package com.matstar.auth.account.api;
 
-import com.matstar.auth.profile.ProfilePrincipal;
+import com.matstar.auth.profile.principal.ProfilePrincipal;
 import com.matstar.auth.account.service.AccountDeletionService;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
