@@ -1,7 +1,6 @@
 package com.matstar.auth.service;
 
 import com.matstar.auth.api.dto.AuthLoginResponse;
-import com.matstar.auth.api.dto.AuthProfileResponse;
 import com.matstar.auth.domain.AuthProvider;
 import com.matstar.auth.domain.SocialPrincipal;
 import com.matstar.auth.domain.SocialTokenVerifier;
