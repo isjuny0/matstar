@@ -1,6 +1,6 @@
 package com.matstar.friend.api;
 
-import com.matstar.auth.domain.AuthenticatedProfile;
+import com.matstar.auth.domain.ProfilePrincipal;
 import com.matstar.friend.api.dto.BlockedProfileResponse;
 import com.matstar.friend.service.BlockService;
 import com.matstar.global.dto.ResponseDto;
@@ -28,29 +28,29 @@ public class BlockController {
 
     @GetMapping
     public ResponseDto<List<BlockedProfileResponse>> getBlockedProfiles(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                blockService.getBlockedProfiles(authenticatedProfile.profileId())
+                blockService.getBlockedProfiles(profilePrincipal.profileId())
         );
     }
 
     @PostMapping("/{userId}")
     public ResponseDto<Void> blockUser(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @Positive @PathVariable Long userId
     ) {
-        blockService.blockUser(authenticatedProfile.profileId(), userId);
+        blockService.blockUser(profilePrincipal.profileId(), userId);
         return ResponseDto.ofSuccess(SuccessMessage.CREATE_SUCCESS);
     }
 
     @DeleteMapping("/{userId}")
     public ResponseDto<Void> unblockUser(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @Positive @PathVariable Long userId
     ) {
-        blockService.unblockUser(authenticatedProfile.profileId(), userId);
+        blockService.unblockUser(profilePrincipal.profileId(), userId);
         return ResponseDto.ofSuccess(SuccessMessage.DELETE_SUCCESS);
     }
 }

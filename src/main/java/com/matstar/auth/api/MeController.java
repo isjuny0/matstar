@@ -1,6 +1,6 @@
 package com.matstar.auth.api;
 
-import com.matstar.auth.domain.AuthenticatedProfile;
+import com.matstar.auth.domain.ProfilePrincipal;
 import com.matstar.auth.service.AccountDeletionService;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
@@ -18,8 +18,8 @@ public class MeController {
     private final AccountDeletionService accountDeletionService;
 
     @DeleteMapping("/me")
-    public ResponseDto<Void> deleteAccount(@AuthenticationPrincipal AuthenticatedProfile authenticatedProfile) {
-        accountDeletionService.deleteAccount(authenticatedProfile.profileId());
+    public ResponseDto<Void> deleteAccount(@AuthenticationPrincipal ProfilePrincipal profilePrincipal) {
+        accountDeletionService.deleteAccount(profilePrincipal.profileId());
         return ResponseDto.ofSuccess(SuccessMessage.DELETE_SUCCESS);
     }
 }

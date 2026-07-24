@@ -3,8 +3,7 @@ package com.matstar.auth.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.config.AuthProperties;
-import com.matstar.auth.domain.AuthenticatedProfile;
-import com.matstar.auth.domain.AuthProvider;
+import com.matstar.auth.domain.ProfilePrincipal;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.global.exception.ApiException;
@@ -35,7 +34,7 @@ public class JwtTokenService {
     private final ObjectMapper objectMapper;
     private final ProfileRepository profileRepository;
 
-    public AccessToken createAccessToken(ProfileEntity profile, AuthProvider provider) {
+    public AccessToken createAccessToken(ProfileEntity profile) {
         Instant issuedAt = Instant.now();
         Instant expiresAt = issuedAt.plus(resolveTokenTtl());
 
@@ -50,7 +49,6 @@ public class JwtTokenService {
         payload.put("iat", issuedAt.getEpochSecond());
         payload.put("exp", expiresAt.getEpochSecond());
         payload.put("profile_id", profile.getId());
-        payload.put("provider", provider.name());
 
         try {
             String encodedHeader = encode(objectMapper.writeValueAsBytes(header));
@@ -63,7 +61,7 @@ public class JwtTokenService {
         }
     }
 
-    public AuthenticatedProfile validateAccessToken(String accessToken) {
+    public ProfilePrincipal validateAccessToken(String accessToken) {
         try {
             List<String> parts = splitToken(accessToken);
             String signingInput = parts.get(0) + "." + parts.get(1);
@@ -80,13 +78,12 @@ public class JwtTokenService {
             validateExpiration(payload);
 
             Long profileId = resolveLongClaim(payload.get("profile_id"));
-            String provider = resolveStringClaim(payload.get("provider"));
             ProfileEntity profile = profileRepository.findById(profileId)
                     .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
             if (!profile.isActive()) {
                 throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
             }
-            return new AuthenticatedProfile(profileId, provider, profile.getNickname());
+            return new ProfilePrincipal(profileId);
         } catch (ApiException ex) {
             throw ex;
         } catch (Exception ex) {

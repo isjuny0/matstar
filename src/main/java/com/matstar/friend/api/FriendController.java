@@ -1,6 +1,6 @@
 package com.matstar.friend.api;
 
-import com.matstar.auth.domain.AuthenticatedProfile;
+import com.matstar.auth.domain.ProfilePrincipal;
 import com.matstar.friend.api.dto.FriendResponse;
 import com.matstar.friend.service.FriendConnectionService;
 import com.matstar.global.dto.ResponseDto;
@@ -27,20 +27,20 @@ public class FriendController {
 
     @GetMapping
     public ResponseDto<List<FriendResponse>> getFriends(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                friendConnectionService.getFriends(authenticatedProfile.profileId())
+                friendConnectionService.getFriends(profilePrincipal.profileId())
         );
     }
 
     @DeleteMapping("/{friendProfileId}")
     public ResponseDto<Void> deleteFriendRelation(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @Positive @PathVariable Long friendProfileId
     ) {
-        friendConnectionService.deleteFriendRelation(authenticatedProfile.profileId(), friendProfileId);
+        friendConnectionService.deleteFriendRelation(profilePrincipal.profileId(), friendProfileId);
         return ResponseDto.ofSuccess(SuccessMessage.DELETE_SUCCESS);
     }
 }

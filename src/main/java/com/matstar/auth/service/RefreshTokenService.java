@@ -38,7 +38,7 @@ public class RefreshTokenService {
         ProfileEntity lockedProfile = profileRepository.findByIdForUpdate(profile.getId())
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
         String refreshToken = issueRefreshToken(lockedProfile, provider);
-        JwtTokenService.AccessToken accessToken = jwtTokenService.createAccessToken(lockedProfile, provider);
+        JwtTokenService.AccessToken accessToken = jwtTokenService.createAccessToken(lockedProfile);
         return buildLoginResponse(lockedProfile, accessToken, createdProfile, refreshToken);
     }
 
@@ -60,7 +60,7 @@ public class RefreshTokenService {
         refreshToken.revoke(Instant.now());
 
         String nextRefreshToken = issueRefreshToken(profile, provider);
-        JwtTokenService.AccessToken accessToken = jwtTokenService.createAccessToken(profile, provider);
+        JwtTokenService.AccessToken accessToken = jwtTokenService.createAccessToken(profile);
         return buildLoginResponse(profile, accessToken, false, nextRefreshToken);
     }
 

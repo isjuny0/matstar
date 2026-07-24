@@ -1,6 +1,6 @@
 package com.matstar.auth.config;
 
-import com.matstar.auth.domain.AuthenticatedProfile;
+import com.matstar.auth.domain.ProfilePrincipal;
 import com.matstar.auth.service.JwtTokenService;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.dto.ResponseDto;
@@ -64,7 +64,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String accessToken = authorization.substring("Bearer ".length()).trim();
         try {
-            AuthenticatedProfile profile = jwtTokenService.validateAccessToken(accessToken);
+            ProfilePrincipal profile = jwtTokenService.validateAccessToken(accessToken);
             var authentication = new UsernamePasswordAuthenticationToken(
                     profile,
                     accessToken,

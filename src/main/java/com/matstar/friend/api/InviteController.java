@@ -1,6 +1,6 @@
 package com.matstar.friend.api;
 
-import com.matstar.auth.domain.AuthenticatedProfile;
+import com.matstar.auth.domain.ProfilePrincipal;
 import com.matstar.friend.api.dto.InviteLinkResponse;
 import com.matstar.friend.service.FriendConnectionService;
 import com.matstar.global.dto.ResponseDto;
@@ -25,29 +25,29 @@ public class InviteController {
 
     @PostMapping
     public ResponseDto<InviteLinkResponse> createInviteLink(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.CREATE_SUCCESS,
-                friendConnectionService.createInviteLink(authenticatedProfile.profileId())
+                friendConnectionService.createInviteLink(profilePrincipal.profileId())
         );
     }
 
     @PostMapping("/{token}/accept")
     public ResponseDto<Void> acceptInviteLink(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @NotBlank @PathVariable String token
     ) {
-        friendConnectionService.acceptInviteLink(authenticatedProfile.profileId(), token);
+        friendConnectionService.acceptInviteLink(profilePrincipal.profileId(), token);
         return ResponseDto.ofSuccess(SuccessMessage.OPERATION_SUCCESS);
     }
 
     @DeleteMapping("/{token}")
     public ResponseDto<Void> revokeInviteLink(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @NotBlank @PathVariable String token
     ) {
-        friendConnectionService.revokeInviteLink(authenticatedProfile.profileId(), token);
+        friendConnectionService.revokeInviteLink(profilePrincipal.profileId(), token);
         return ResponseDto.ofSuccess(SuccessMessage.DELETE_SUCCESS);
     }
 }
