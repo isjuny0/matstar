@@ -1,6 +1,5 @@
 package com.matstar.auth.service;
 
-import com.matstar.auth.config.AdminProperties;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;
@@ -13,29 +12,20 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AdminProfileService {
 
-    private final AdminProperties adminProperties;
     private final ProfileRepository profileRepository;
     private final RefreshTokenService refreshTokenService;
 
     @Transactional
-    public void suspendProfile(String adminToken, Long profileId) {
-        verifyAdminToken(adminToken);
+    public void suspendProfile(Long profileId) {
         ProfileEntity profile = loadProfileForUpdate(profileId);
         profile.suspend();
         refreshTokenService.revokeByProfileId(profileId);
     }
 
     @Transactional
-    public void activateProfile(String adminToken, Long profileId) {
-        verifyAdminToken(adminToken);
+    public void activateProfile(Long profileId) {
         ProfileEntity profile = loadProfileForUpdate(profileId);
         profile.activate();
-    }
-
-    private void verifyAdminToken(String adminToken) {
-        if (adminToken == null || adminToken.isBlank() || !adminProperties.token().equals(adminToken)) {
-            throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
-        }
     }
 
     private ProfileEntity loadProfileForUpdate(Long profileId) {
