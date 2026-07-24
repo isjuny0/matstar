@@ -8,27 +8,23 @@ import com.matstar.auth.domain.SocialTokenVerifier;
 import com.matstar.auth.entity.AuthIdentityEntity;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.auth.entity.ProfileStatus;
-import com.matstar.auth.repository.AuthIdentityRepository;
-import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class AuthService {
 
     private final List<SocialTokenVerifier> socialTokenVerifiers;
-    private final ProfileRepository profileRepository;
-    private final AuthIdentityRepository authIdentityRepository;
+    private final AuthIdentityService authIdentityService;
     private final RefreshTokenService refreshTokenService;
     private Map<AuthProvider, SocialTokenVerifier> tokenVerifiers;
 
@@ -40,7 +36,6 @@ public class AuthService {
         }
     }
 
-    @Transactional
     public AuthLoginResponse login(AuthProvider provider, String externalToken) {
         SocialTokenVerifier verifier = tokenVerifiers.get(provider);
         if (verifier == null) {
@@ -48,32 +43,43 @@ public class AuthService {
         }
 
         SocialPrincipal principal = verifier.verify(externalToken);
-        Optional<AuthIdentityEntity> existingIdentity = authIdentityRepository
-                .findByProviderAndProviderSubject(provider.name(), principal.subject());
-        boolean createdProfile = existingIdentity.isEmpty();
-        AuthIdentityEntity identity = existingIdentity.orElseGet(() -> createIdentity(provider, principal));
+        IdentityResult identityResult = loadOrCreateIdentity(provider, principal);
 
-        ProfileEntity profile = identity.getProfile();
+        ProfileEntity profile = identityResult.identity().getProfile();
         if (!profile.isActive()) {
             throw new ApiException(GlobalErrorCode.FORBIDDEN);
         }
-        return refreshTokenService.issueLoginResponse(profile, provider, createdProfile);
+        return refreshTokenService.issueLoginResponse(profile, provider, identityResult.createdProfile());
     }
 
-    private AuthIdentityEntity createIdentity(AuthProvider provider, SocialPrincipal principal) {
+    private IdentityResult loadOrCreateIdentity(AuthProvider provider, SocialPrincipal principal) {
+        return authIdentityService.findByProviderAndProviderSubject(provider.name(), principal.subject())
+                .map(identity -> new IdentityResult(identity, false))
+                .orElseGet(() -> createIdentity(provider, principal));
+    }
+
+    private IdentityResult createIdentity(AuthProvider provider, SocialPrincipal principal) {
         String nickname = resolveNickname(principal);
         ProfileEntity profile = new ProfileEntity(
                 nickname,
                 principal.avatarUrl(),
                 ProfileStatus.ACTIVE
         );
-        ProfileEntity savedProfile = profileRepository.save(profile);
-        AuthIdentityEntity identity = new AuthIdentityEntity(
-                savedProfile,
-                provider.name(),
-                principal.subject()
-        );
-        return authIdentityRepository.save(identity);
+
+        try {
+            AuthIdentityEntity identity = authIdentityService.createIdentity(
+                    profile,
+                    provider.name(),
+                    principal.subject()
+            );
+            return new IdentityResult(identity, true);
+        } catch (DataIntegrityViolationException ex) {
+            AuthIdentityEntity identity = authIdentityService.loadByProviderAndProviderSubject(
+                    provider.name(),
+                    principal.subject()
+            );
+            return new IdentityResult(identity, false);
+        }
     }
 
     private String resolveNickname(SocialPrincipal principal) {
@@ -83,5 +89,8 @@ public class AuthService {
         }
 
         throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+    }
+
+    private record IdentityResult(AuthIdentityEntity identity, boolean createdProfile) {
     }
 }
