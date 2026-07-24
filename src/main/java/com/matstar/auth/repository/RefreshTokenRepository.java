@@ -45,10 +45,4 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity
             @Param("revokedAt") Instant revokedAt
     );
 
-    @Modifying
-    @Query("""
-            delete from RefreshTokenEntity token
-             where token.profile.id = :profileId
-            """)
-    int deleteByProfileId(@Param("profileId") Long profileId);
 }
