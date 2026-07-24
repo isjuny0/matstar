@@ -187,8 +187,7 @@ class FriendControllerTest {
         String requestBody = """
                 {
                   "provider": "KAKAO",
-                  "externalToken": "%s",
-                  "nickname": null
+                  "externalToken": "%s"
                 }
                 """.formatted(externalToken);
 

@@ -174,7 +174,7 @@ class MeControllerTest {
     }
 
     private AuthSession loginAndGetSession(String externalToken) throws Exception {
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken, null);
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken);
 
         String responseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

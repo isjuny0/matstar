@@ -77,8 +77,7 @@ class AdminProfileControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new SocialLoginRequest(
                                 AuthProvider.KAKAO,
-                                "invite-admin-suspend-user-token",
-                                null
+                                "invite-admin-suspend-user-token"
                         ))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
@@ -105,8 +104,7 @@ class AdminProfileControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new SocialLoginRequest(
                                 AuthProvider.KAKAO,
-                                "invite-admin-suspend-user-token",
-                                null
+                                "invite-admin-suspend-user-token"
                         ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
@@ -130,8 +128,7 @@ class AdminProfileControllerTest {
         String requestBody = """
                 {
                   "provider": "KAKAO",
-                  "externalToken": "%s",
-                  "nickname": null
+                  "externalToken": "%s"
                 }
                 """.formatted(externalToken);
 

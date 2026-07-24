@@ -59,7 +59,7 @@ class AuthControllerTest {
     @DisplayName("카카오 로그인 시 프로필과 JWT를 생성한다")
     void loginCreatesProfileAndJwt() throws Exception {
         // given
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "kakao-token-123", null);
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "kakao-token-123");
 
         // when
         mockMvc.perform(post("/api/auth/login")
@@ -81,7 +81,7 @@ class AuthControllerTest {
     @DisplayName("같은 토큰으로 다시 로그인하면 기존 인증 정보를 재사용한다")
     void loginWithSameTokenReusesIdentity() throws Exception {
         // given
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.APPLE, "apple-token-123", "애플유저");
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "kakao-token-123");
 
         // when
         mockMvc.perform(post("/api/auth/login")
@@ -98,7 +98,7 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.content.createdProfile").value(false))
                 .andExpect(jsonPath("$.content.refreshToken").exists());
 
-        assertThat(profileRepository.findAll().get(0).getNickname()).isEqualTo("애플유저");
+        assertThat(profileRepository.findAll().get(0).getNickname()).startsWith("kakao_");
         assertThat(profileRepository.count()).isEqualTo(1);
         assertThat(authIdentityRepository.count()).isEqualTo(1);
         assertThat(refreshTokenRepository.countByProfileIdAndRevokedAtIsNull(profileRepository.findAll().get(0).getId()))
@@ -111,8 +111,7 @@ class AuthControllerTest {
         // given
         String requestBody = """
                 {
-                  "externalToken": "kakao-token-123",
-                  "nickname": null
+                  "externalToken": "kakao-token-123"
                 }
                 """;
 
@@ -130,8 +129,7 @@ class AuthControllerTest {
         // given
         String requestBody = """
                 {
-                  "provider": "KAKAO",
-                  "nickname": null
+                  "provider": "KAKAO"
                 }
                 """;
 
@@ -160,7 +158,7 @@ class AuthControllerTest {
     @DisplayName("잘못된 외부 토큰은 거부한다")
     void loginRejectsInvalidExternalToken() throws Exception {
         // given
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "invalid-token", null);
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "invalid-token");
 
         // when
         mockMvc.perform(post("/api/auth/login")
@@ -213,7 +211,7 @@ class AuthControllerTest {
     }
 
     private AuthSession loginAndGetSession(String externalToken) throws Exception {
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken, null);
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken);
 
         String responseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

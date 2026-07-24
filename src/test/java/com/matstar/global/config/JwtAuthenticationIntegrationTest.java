@@ -115,7 +115,7 @@ class JwtAuthenticationIntegrationTest {
     @DisplayName("공개 로그인 엔드포인트는 잘못된 Bearer 헤더를 무시한다")
     void publicLoginIgnoresInvalidBearerHeader() throws Exception {
         // given
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "jwt-auth-token-2", null);
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "jwt-auth-token-2");
 
         // when
         mockMvc.perform(post("/api/auth/login")
@@ -129,7 +129,7 @@ class JwtAuthenticationIntegrationTest {
     }
 
     private String loginAndGetAccessToken() throws Exception {
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "jwt-auth-token", null);
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "jwt-auth-token");
         String responseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))

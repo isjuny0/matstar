@@ -25,7 +25,7 @@
 
 - `provider`: `KAKAO` 또는 `APPLE`
 - `externalToken`: 외부 로그인 토큰
-- `nickname`: 선택 닉네임
+- `nickname`은 받지 않는다. 소셜 제공 닉네임을 그대로 사용한다.
 
 응답:
 

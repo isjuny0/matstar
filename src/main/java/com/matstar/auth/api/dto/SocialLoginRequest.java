@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotNull;
 
 public record SocialLoginRequest(
         @NotNull AuthProvider provider,
-        @NotBlank String externalToken,
-        String nickname
+        @NotBlank String externalToken
 ) {
 }
