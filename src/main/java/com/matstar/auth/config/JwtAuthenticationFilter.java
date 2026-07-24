@@ -5,6 +5,7 @@ import com.matstar.auth.service.JwtTokenService;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.ErrorCode;
 import com.matstar.global.dto.ResponseDto;
+import com.matstar.global.config.SecurityConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -34,12 +35,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        return path.startsWith("/api/auth/")
-                || path.startsWith("/api/admin/")
-                || "/api/health".equals(path)
-                || "/actuator/health".equals(path)
-                || "/actuator/info".equals(path);
+        return SecurityConfig.isPublicRequest(request);
     }
 
     @Override
