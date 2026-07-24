@@ -1,10 +1,10 @@
-package com.matstar.auth.api;
+package com.matstar.auth.login.api;
 
 import com.matstar.auth.api.dto.AuthLoginResponse;
 import com.matstar.auth.api.dto.RefreshTokenRequest;
 import com.matstar.auth.api.dto.SocialLoginRequest;
-import com.matstar.auth.service.AuthService;
-import com.matstar.auth.service.RefreshTokenService;
+import com.matstar.auth.login.service.AuthService;
+import com.matstar.auth.token.service.RefreshTokenService;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import jakarta.validation.Valid;

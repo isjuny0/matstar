@@ -1,7 +1,8 @@
 package com.matstar.auth.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.matstar.auth.service.JwtTokenService;
+import com.matstar.auth.token.service.JwtTokenService;
+import com.matstar.auth.token.filter.JwtAuthenticationFilter;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import jakarta.servlet.FilterChain;

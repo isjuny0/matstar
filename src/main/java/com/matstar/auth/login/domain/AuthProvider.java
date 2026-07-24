@@ -1,4 +1,4 @@
-package com.matstar.auth.domain;
+package com.matstar.auth.login.domain;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 

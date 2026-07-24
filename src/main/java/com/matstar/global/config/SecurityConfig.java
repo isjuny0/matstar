@@ -1,8 +1,8 @@
 package com.matstar.global.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.matstar.auth.config.AdminTokenFilter;
-import com.matstar.auth.config.JwtAuthenticationFilter;
+import com.matstar.auth.admin.filter.AdminTokenFilter;
+import com.matstar.auth.token.filter.JwtAuthenticationFilter;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.exception.GlobalErrorCode;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,7 +30,6 @@ public class SecurityConfig {
     private static final RequestMatcher PUBLIC_REQUEST_MATCHER = new OrRequestMatcher(
             new AntPathRequestMatcher("/api/health", HttpMethod.GET.name()),
             new AntPathRequestMatcher("/api/auth/**"),
-            new AntPathRequestMatcher("/api/admin/**"),
             new AntPathRequestMatcher("/actuator/health"),
             new AntPathRequestMatcher("/actuator/info")
     );

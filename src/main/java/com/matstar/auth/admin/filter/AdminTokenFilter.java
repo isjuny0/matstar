@@ -1,6 +1,7 @@
-package com.matstar.auth.config;
+package com.matstar.auth.admin.filter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matstar.auth.config.AdminProperties;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.exception.GlobalErrorCode;
 import jakarta.servlet.FilterChain;

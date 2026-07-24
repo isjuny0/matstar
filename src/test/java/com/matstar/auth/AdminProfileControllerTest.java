@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.api.dto.RefreshTokenRequest;
 import com.matstar.auth.api.dto.SocialLoginRequest;
-import com.matstar.auth.domain.AuthProvider;
+import com.matstar.auth.login.domain.AuthProvider;
 import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.auth.repository.RefreshTokenRepository;

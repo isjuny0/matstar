@@ -1,6 +1,6 @@
 package com.matstar.friend.api;
 
-import com.matstar.auth.domain.ProfilePrincipal;
+import com.matstar.auth.profile.ProfilePrincipal;
 import com.matstar.friend.api.dto.FriendResponse;
 import com.matstar.friend.service.FriendConnectionService;
 import com.matstar.global.dto.ResponseDto;

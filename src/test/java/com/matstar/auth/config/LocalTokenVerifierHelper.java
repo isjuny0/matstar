@@ -1,6 +1,6 @@
 package com.matstar.auth.config;
 
-import com.matstar.auth.domain.AuthProvider;
+import com.matstar.auth.login.domain.AuthProvider;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import lombok.experimental.UtilityClass;

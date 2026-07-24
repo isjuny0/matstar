@@ -1,5 +1,6 @@
-package com.matstar.auth.service;
+package com.matstar.auth.admin.service;
 
+import com.matstar.auth.token.service.RefreshTokenService;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.auth.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;

@@ -1,6 +1,6 @@
-package com.matstar.auth.api;
+package com.matstar.auth.admin.api;
 
-import com.matstar.auth.service.AdminProfileService;
+import com.matstar.auth.admin.service.AdminProfileService;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import jakarta.validation.constraints.Positive;

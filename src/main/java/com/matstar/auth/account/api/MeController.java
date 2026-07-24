@@ -1,7 +1,7 @@
-package com.matstar.auth.api;
+package com.matstar.auth.account.api;
 
-import com.matstar.auth.domain.ProfilePrincipal;
-import com.matstar.auth.service.AccountDeletionService;
+import com.matstar.auth.profile.ProfilePrincipal;
+import com.matstar.auth.account.service.AccountDeletionService;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import lombok.RequiredArgsConstructor;

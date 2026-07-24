@@ -2,9 +2,12 @@ package com.matstar.auth.service;
 
 import com.matstar.auth.api.dto.AuthLoginResponse;
 import com.matstar.auth.api.dto.AuthProfileResponse;
-import com.matstar.auth.domain.AuthProvider;
-import com.matstar.auth.domain.SocialPrincipal;
-import com.matstar.auth.domain.SocialTokenVerifier;
+import com.matstar.auth.identity.service.AuthIdentityService;
+import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.login.domain.SocialPrincipal;
+import com.matstar.auth.login.domain.SocialTokenVerifier;
+import com.matstar.auth.login.service.AuthService;
+import com.matstar.auth.token.service.RefreshTokenService;
 import com.matstar.auth.entity.AuthIdentityEntity;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.auth.entity.ProfileStatus;
@@ -50,7 +53,7 @@ class AuthServiceTest {
     void setUp() {
         when(kakaoTokenVerifier.provider()).thenReturn(AuthProvider.KAKAO);
         authService = new AuthService(List.of(kakaoTokenVerifier), authIdentityService, refreshTokenService);
-        authService.initializeTokenVerifiers();
+        ReflectionTestUtils.invokeMethod(authService, "initializeTokenVerifiers");
     }
 
     @Test

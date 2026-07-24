@@ -1,8 +1,8 @@
-package com.matstar.auth.config;
+package com.matstar.auth.login.infra;
 
-import com.matstar.auth.domain.AuthProvider;
-import com.matstar.auth.domain.SocialPrincipal;
-import com.matstar.auth.domain.SocialTokenVerifier;
+import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.login.domain.SocialPrincipal;
+import com.matstar.auth.login.domain.SocialTokenVerifier;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import lombok.extern.slf4j.Slf4j;
@@ -27,7 +27,7 @@ public class KakaoSocialTokenVerifier implements SocialTokenVerifier {
         this(RestClient.builder().baseUrl("https://kapi.kakao.com").build());
     }
 
-    KakaoSocialTokenVerifier(RestClient restClient) {
+    public KakaoSocialTokenVerifier(RestClient restClient) {
         this.restClient = restClient;
     }
 

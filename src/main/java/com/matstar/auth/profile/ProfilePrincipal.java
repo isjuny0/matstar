@@ -1,4 +1,4 @@
-package com.matstar.auth.domain;
+package com.matstar.auth.profile;
 
 public record ProfilePrincipal(
         Long profileId

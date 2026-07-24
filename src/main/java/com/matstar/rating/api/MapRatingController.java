@@ -1,6 +1,6 @@
 package com.matstar.rating.api;
 
-import com.matstar.auth.domain.ProfilePrincipal;
+import com.matstar.auth.profile.ProfilePrincipal;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import com.matstar.rating.api.dto.MapRatingPageResponse;

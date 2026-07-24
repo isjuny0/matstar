@@ -1,6 +1,7 @@
 package com.matstar.auth.config;
 
-import com.matstar.auth.domain.SocialPrincipal;
+import com.matstar.auth.login.domain.SocialPrincipal;
+import com.matstar.auth.login.infra.KakaoSocialTokenVerifier;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import org.junit.jupiter.api.Test;

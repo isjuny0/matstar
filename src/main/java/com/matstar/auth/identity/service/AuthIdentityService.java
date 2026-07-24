@@ -1,4 +1,4 @@
-package com.matstar.auth.service;
+package com.matstar.auth.identity.service;
 
 import com.matstar.auth.entity.AuthIdentityEntity;
 import com.matstar.auth.entity.ProfileEntity;

@@ -1,5 +1,6 @@
-package com.matstar.auth.service;
+package com.matstar.auth.account.service;
 
+import com.matstar.auth.token.service.RefreshTokenService;
 import com.matstar.auth.entity.ProfileEntity;
 import com.matstar.auth.repository.AuthIdentityRepository;
 import com.matstar.auth.repository.ProfileRepository;

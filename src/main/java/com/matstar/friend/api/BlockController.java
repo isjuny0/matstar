@@ -1,6 +1,6 @@
 package com.matstar.friend.api;
 
-import com.matstar.auth.domain.ProfilePrincipal;
+import com.matstar.auth.profile.ProfilePrincipal;
 import com.matstar.friend.api.dto.BlockedProfileResponse;
 import com.matstar.friend.service.BlockService;
 import com.matstar.global.dto.ResponseDto;
