@@ -1,13 +1,13 @@
 package com.matstar.auth.token.service;
 
-import com.matstar.auth.api.dto.AuthLoginResponse;
-import com.matstar.auth.api.dto.AuthProfileResponse;
+import com.matstar.auth.login.dto.AuthLoginResponse;
+import com.matstar.auth.login.dto.AuthProfileResponse;
 import com.matstar.auth.login.domain.AuthProvider;
-import com.matstar.auth.entity.ProfileEntity;
-import com.matstar.auth.entity.RefreshTokenEntity;
-import com.matstar.auth.repository.RefreshTokenRepository;
-import com.matstar.auth.repository.ProfileRepository;
-import com.matstar.auth.config.AuthProperties;
+import com.matstar.auth.profile.entity.ProfileEntity;
+import com.matstar.auth.token.entity.RefreshTokenEntity;
+import com.matstar.auth.token.repository.RefreshTokenRepository;
+import com.matstar.auth.profile.repository.ProfileRepository;
+import com.matstar.auth.token.config.AuthProperties;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import lombok.RequiredArgsConstructor;

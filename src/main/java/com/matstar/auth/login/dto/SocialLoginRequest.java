@@ -1,4 +1,4 @@
-package com.matstar.auth.api.dto;
+package com.matstar.auth.login.dto;
 
 import com.matstar.auth.login.domain.AuthProvider;
 import jakarta.validation.constraints.NotBlank;

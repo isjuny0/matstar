@@ -1,4 +1,4 @@
-package com.matstar.auth.api.dto;
+package com.matstar.auth.login.dto;
 
 import java.time.Instant;
 

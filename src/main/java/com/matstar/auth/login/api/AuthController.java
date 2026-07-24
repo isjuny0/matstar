@@ -1,8 +1,8 @@
 package com.matstar.auth.login.api;
 
-import com.matstar.auth.api.dto.AuthLoginResponse;
-import com.matstar.auth.api.dto.RefreshTokenRequest;
-import com.matstar.auth.api.dto.SocialLoginRequest;
+import com.matstar.auth.login.dto.AuthLoginResponse;
+import com.matstar.auth.token.api.RefreshTokenRequest;
+import com.matstar.auth.login.dto.SocialLoginRequest;
 import com.matstar.auth.login.service.AuthService;
 import com.matstar.auth.token.service.RefreshTokenService;
 import com.matstar.global.dto.ResponseDto;

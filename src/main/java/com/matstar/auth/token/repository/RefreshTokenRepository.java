@@ -1,6 +1,6 @@
-package com.matstar.auth.repository;
+package com.matstar.auth.token.repository;
 
-import com.matstar.auth.entity.RefreshTokenEntity;
+import com.matstar.auth.token.entity.RefreshTokenEntity;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;

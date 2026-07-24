@@ -1,9 +1,9 @@
 package com.matstar.auth.identity.service;
 
-import com.matstar.auth.entity.AuthIdentityEntity;
-import com.matstar.auth.entity.ProfileEntity;
-import com.matstar.auth.repository.AuthIdentityRepository;
-import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.auth.identity.entity.AuthIdentityEntity;
+import com.matstar.auth.profile.entity.ProfileEntity;
+import com.matstar.auth.identity.repository.AuthIdentityRepository;
+import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import lombok.RequiredArgsConstructor;

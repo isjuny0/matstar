@@ -1,4 +1,4 @@
-package com.matstar.auth.entity;
+package com.matstar.auth.profile.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

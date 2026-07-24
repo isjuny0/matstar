@@ -1,7 +1,7 @@
 package com.matstar.global.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.matstar.auth.admin.filter.AdminTokenFilter;
+import com.matstar.auth.admin.config.AdminTokenFilter;
 import com.matstar.auth.token.filter.JwtAuthenticationFilter;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.exception.GlobalErrorCode;

@@ -1,13 +1,13 @@
 package com.matstar.auth.login.service;
 
-import com.matstar.auth.api.dto.AuthLoginResponse;
+import com.matstar.auth.login.dto.AuthLoginResponse;
 import com.matstar.auth.login.domain.AuthProvider;
 import com.matstar.auth.login.domain.SocialPrincipal;
 import com.matstar.auth.login.domain.SocialTokenVerifier;
 import com.matstar.auth.identity.service.AuthIdentityService;
-import com.matstar.auth.entity.AuthIdentityEntity;
-import com.matstar.auth.entity.ProfileEntity;
-import com.matstar.auth.entity.ProfileStatus;
+import com.matstar.auth.identity.entity.AuthIdentityEntity;
+import com.matstar.auth.profile.entity.ProfileEntity;
+import com.matstar.auth.profile.entity.ProfileStatus;
 import com.matstar.auth.token.service.RefreshTokenService;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;

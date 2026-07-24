@@ -3,7 +3,7 @@ package com.matstar.auth.login.infra;
 import com.matstar.auth.login.domain.AuthProvider;
 import com.matstar.auth.login.domain.SocialPrincipal;
 import com.matstar.auth.login.domain.SocialTokenVerifier;
-import com.matstar.auth.config.AuthProperties;
+import com.matstar.auth.token.config.AuthProperties;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import org.springframework.context.annotation.Profile;

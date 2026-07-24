@@ -1,6 +1,6 @@
-package com.matstar.auth.repository;
+package com.matstar.auth.profile.repository;
 
-import com.matstar.auth.entity.ProfileEntity;
+import com.matstar.auth.profile.entity.ProfileEntity;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;

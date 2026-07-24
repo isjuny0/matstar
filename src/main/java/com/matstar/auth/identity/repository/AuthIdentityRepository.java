@@ -1,6 +1,6 @@
-package com.matstar.auth.repository;
+package com.matstar.auth.identity.repository;
 
-import com.matstar.auth.entity.AuthIdentityEntity;
+import com.matstar.auth.identity.entity.AuthIdentityEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
 

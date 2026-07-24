@@ -1,11 +1,11 @@
-package com.matstar.auth.service;
+package com.matstar.auth.token.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.matstar.auth.config.AuthProperties;
-import com.matstar.auth.entity.ProfileEntity;
-import com.matstar.auth.entity.ProfileStatus;
+import com.matstar.auth.token.config.AuthProperties;
+import com.matstar.auth.profile.entity.ProfileEntity;
+import com.matstar.auth.profile.entity.ProfileStatus;
 import com.matstar.auth.token.service.JwtTokenService;
-import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import org.junit.jupiter.api.DisplayName;

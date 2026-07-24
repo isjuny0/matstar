@@ -1,4 +1,4 @@
-package com.matstar.auth.config;
+package com.matstar.auth.login.infra;
 
 import com.matstar.auth.login.domain.AuthProvider;
 import com.matstar.global.exception.ApiException;

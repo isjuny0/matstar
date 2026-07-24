@@ -1,4 +1,4 @@
-package com.matstar.auth.config;
+package com.matstar.auth.token.filter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.token.service.JwtTokenService;

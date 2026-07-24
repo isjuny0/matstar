@@ -1,4 +1,4 @@
-package com.matstar.auth.config;
+package com.matstar.auth.token.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

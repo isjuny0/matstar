@@ -2,10 +2,10 @@ package com.matstar.friend;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.matstar.auth.api.dto.SocialLoginRequest;
+import com.matstar.auth.login.dto.SocialLoginRequest;
 import com.matstar.auth.login.domain.AuthProvider;
-import com.matstar.auth.repository.AuthIdentityRepository;
-import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.auth.identity.repository.AuthIdentityRepository;
+import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.friend.repository.FollowRepository;
 import com.matstar.friend.repository.InviteLinkRepository;
 import com.matstar.global.exception.GlobalErrorCode;

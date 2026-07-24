@@ -1,9 +1,9 @@
 package com.matstar.auth.account.service;
 
 import com.matstar.auth.token.service.RefreshTokenService;
-import com.matstar.auth.entity.ProfileEntity;
-import com.matstar.auth.repository.AuthIdentityRepository;
-import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.auth.profile.entity.ProfileEntity;
+import com.matstar.auth.identity.repository.AuthIdentityRepository;
+import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.friend.repository.BlockRepository;
 import com.matstar.friend.repository.FollowRepository;
 import com.matstar.friend.repository.InviteLinkRepository;
