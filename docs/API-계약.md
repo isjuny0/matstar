@@ -1,0 +1,348 @@
+# 맛스타 API 계약
+
+> 기준: 현재 백엔드 컨트롤러와 DTO, iOS 화면별 계약
+
+## 1. 공통 규칙
+
+- 모든 API는 `ResponseDto`로 응답한다.
+- 인증이 필요한 API는 `Authorization: Bearer <accessToken>`을 사용한다.
+- 잘못된 입력은 `400 Bad Request`다.
+- 인증 실패는 `401 Unauthorized`다.
+- 권한 없는 접근은 `403 Forbidden`이다.
+- 존재하지 않는 리소스는 `404 Not Found`다.
+- 중복 요청과 충돌은 `409 Conflict`다.
+- 만료/철회/사용 초과 초대 링크는 `410 Gone`이다.
+- `Positive` 값은 1 이상의 정수만 허용한다.
+- `nearby`와 `search`의 `limit` 상한은 15다.
+- `nearby`의 `radiusMeters` 상한은 200이다.
+- `map/ratings`의 `limit`은 기본 30, 상한 50이다.
+
+## 2. 인증
+
+### `POST /api/auth/login`
+
+로그인 요청 본문:
+
+- `provider`: `KAKAO` 또는 `APPLE`
+- `externalToken`: 외부 로그인 토큰
+- `nickname`: 선택 닉네임
+
+응답:
+
+- `accessToken`
+- `tokenType`
+- `expiresAt`
+- `createdProfile`
+- `profile`: `id`, `nickname`, `avatarUrl`
+- `refreshToken`
+
+### `POST /api/auth/refresh`
+
+요청 본문:
+
+- `refreshToken`
+
+응답:
+
+- 새 `accessToken`
+- 새 `refreshToken`
+- `profile`
+
+### `POST /api/auth/logout`
+
+요청 본문:
+
+- `refreshToken`
+
+응답:
+
+- 성공 응답
+
+### `DELETE /api/me`
+
+인증된 사용자의 계정 탈퇴를 수행한다.
+
+## 3. 식당
+
+### `GET /api/restaurants/nearby`
+
+현재 위치 기준 주변 식당 조회.
+
+요청 쿼리:
+
+- `latitude`
+- `longitude`
+- `radiusMeters`
+- `limit`
+
+응답 아이템 `RestaurantPreviewResponse`:
+
+- `provider`
+- `providerPlaceId`
+- `name`
+- `category`
+- `address`
+- `cadastralAddress`
+- `latitude`
+- `longitude`
+- `distanceMeters`
+
+### `GET /api/restaurants/search`
+
+식당 키워드 검색.
+
+요청 쿼리:
+
+- `query`
+- `latitude?`
+- `longitude?`
+- `limit`
+
+응답 아이템 `RestaurantPreviewResponse`
+
+### `GET /api/locations/search`
+
+주소 검색.
+
+요청 쿼리:
+
+- `query`
+- `latitude`
+- `longitude`
+
+응답 아이템 `LocationSearchResponse`:
+
+- `name`
+- `latitude`
+- `longitude`
+- `distanceMeters`
+
+### `POST /api/restaurants/resolve`
+
+선택한 식당만 DB에 저장한다.
+
+요청 본문 `RestaurantResolveRequest`:
+
+- `provider`
+- `providerPlaceId`
+- `name`
+- `category`
+- `address`
+- `cadastralAddress`
+- `latitude`
+- `longitude`
+
+응답 `RestaurantResponse`:
+
+- `id`
+- `provider`
+- `name`
+- `category`
+- `address`
+- `latitude`
+- `longitude`
+- `distanceMeters`
+
+## 4. 평점
+
+### `GET /api/ratings/me`
+
+내 평점 목록 조회.
+
+응답 아이템 `RatingListResponse`:
+
+- `id`
+- `profileId`
+- `nickname`
+- `restaurantId`
+- `restaurantName`
+- `restaurantAddress`
+- `restaurantCategory`
+- `score`
+- `review`
+- `visitedAt`
+
+### `GET /api/ratings/restaurants/{restaurantId}`
+
+식당별 평점 조회.
+
+- 내 평점은 1개, 친구 평점은 여러 개로 분리해 돌려준다.
+- 차단 또는 정지된 사용자의 평점은 제외한다.
+
+응답 `RestaurantRatingsResponse`:
+
+- `restaurantId`
+- `restaurantName`
+- `restaurantCategory`
+- `myRating`
+- `friendRatings`
+
+`myRating`과 `friendRatings`의 원소는 `RatingListResponse` 형식을 따른다.
+
+### `POST /api/ratings`
+
+평점 생성.
+
+요청 헤더:
+
+- `Idempotency-Key`
+
+요청 본문 `RatingCreateRequest`:
+
+- `restaurantId`
+- `score`
+- `review`
+
+응답 `RatingResponse`:
+
+- `id`
+- `restaurantId`
+- `score`
+- `review`
+- `visitedAt`
+
+### `PATCH /api/ratings/{ratingId}`
+
+평점 수정.
+
+요청 본문 `RatingUpdateRequest`:
+
+- `score`
+- `review`
+
+응답 `RatingResponse`
+
+### `DELETE /api/ratings/{ratingId}`
+
+본인 평점 삭제.
+
+응답은 성공 응답만 반환한다.
+
+## 5. 지도
+
+### `GET /api/map/ratings`
+
+지도 영역의 평점 핀을 조회한다.
+
+- 차단 또는 정지된 사용자의 평점은 제외한다.
+- 지도 핀은 평균 점수와 `regionKey` 기준으로 화면에서 묶인다.
+
+요청 쿼리:
+
+- `bbox`: 필수
+- `cursor?`
+- `category?`
+- `limit?`
+
+응답 `MapRatingPageResponse`:
+
+- `items`
+- `nextCursor`
+- `hasNext`
+
+응답 아이템 `MapRatingPinResponse`:
+
+- `restaurantId`
+- `name`
+- `category`
+- `regionKey`
+- `latitude`
+- `longitude`
+- `averageScore`
+
+이 API는 지도 화면용 최소 정보만 내려준다.
+
+- 핀 선택 후 필요한 식당 상세 데이터는 다른 API에서 가져온다.
+- 길찾기와 카카오맵 열기는 iOS 클라이언트가 직접 처리한다.
+
+## 6. 친구
+
+### `GET /api/follows`
+
+현재 사용자의 친구 목록을 조회한다.
+
+- 정지된 프로필은 결과에서 제외한다.
+
+응답 아이템 `FriendResponse`:
+
+- `id`
+- `nickname`
+- `avatarUrl`
+
+### `DELETE /api/follows/{friendProfileId}`
+
+친구 관계를 해제한다.
+
+### `POST /api/invites`
+
+초대 링크를 생성한다.
+
+응답 `InviteLinkResponse`:
+
+- `token`
+- `expiresAt`
+- `maxUses`
+- `useCount`
+
+### `POST /api/invites/{token}/accept`
+
+초대 링크를 수락한다.
+
+- 이미 연결된 상태면 멱등 성공으로 처리한다.
+- 만료/철회/사용 초과 링크는 `410 Gone`이다.
+
+### `DELETE /api/invites/{token}`
+
+초대 링크를 철회한다.
+
+### `GET /api/blocks`
+
+차단 목록을 조회한다.
+
+- 정지된 프로필은 결과에서 제외한다.
+
+응답 아이템 `BlockedProfileResponse`:
+
+- `id`
+- `nickname`
+- `avatarUrl`
+
+### `POST /api/blocks/{userId}`
+
+사용자를 차단한다.
+
+### `DELETE /api/blocks/{userId}`
+
+사용자 차단을 해제한다.
+
+## 7. 신고
+
+### `POST /api/reports`
+
+신고를 접수한다.
+
+요청 본문 `ReportCreateRequest`:
+
+- `targetType`: `USER` 또는 `RATING`
+- `targetId`
+- `reason`
+
+신고는 저장 후 운영자가 검토한다.
+
+## 8. 운영자
+
+### `PATCH /api/admin/profiles/{profileId}/suspend`
+
+사용자 정지.
+
+요청 헤더:
+
+- `X-Admin-Token`
+
+### `PATCH /api/admin/profiles/{profileId}/activate`
+
+사용자 해제.
+
+요청 헤더:
+
+- `X-Admin-Token`
