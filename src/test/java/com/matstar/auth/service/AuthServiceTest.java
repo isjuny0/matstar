@@ -76,7 +76,7 @@ class AuthServiceTest {
                 .thenReturn(Optional.empty());
         when(authIdentityService.createIdentity(any(ProfileEntity.class), eq(AuthProvider.KAKAO.name()), eq(principal.subject())))
                 .thenThrow(new DataIntegrityViolationException("duplicate"));
-        when(authIdentityService.loadByProviderAndProviderSubject(AuthProvider.KAKAO.name(), principal.subject()))
+        when(authIdentityService.loadIdentityAfterConflict(AuthProvider.KAKAO.name(), principal.subject()))
                 .thenReturn(existingIdentity);
         when(refreshTokenService.issueLoginResponse(existingProfile, AuthProvider.KAKAO, false))
                 .thenReturn(expectedResponse);
@@ -87,7 +87,7 @@ class AuthServiceTest {
         // then
         assertThat(response).isEqualTo(expectedResponse);
         verify(authIdentityService).createIdentity(any(ProfileEntity.class), eq(AuthProvider.KAKAO.name()), eq(principal.subject()));
-        verify(authIdentityService).loadByProviderAndProviderSubject(AuthProvider.KAKAO.name(), principal.subject());
+        verify(authIdentityService).loadIdentityAfterConflict(AuthProvider.KAKAO.name(), principal.subject());
         verify(refreshTokenService).issueLoginResponse(existingProfile, AuthProvider.KAKAO, false);
     }
 

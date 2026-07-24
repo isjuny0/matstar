@@ -34,7 +34,8 @@ public class AuthIdentityService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
-    public AuthIdentityEntity loadByProviderAndProviderSubject(String provider, String providerSubject) {
+    // 동시 첫 로그인 경합으로 save가 실패한 뒤, 이미 생성된 identity를 다시 조회하는 복구용 helper
+    public AuthIdentityEntity loadIdentityAfterConflict(String provider, String providerSubject) {
         return authIdentityRepository.findByProviderAndProviderSubject(provider, providerSubject)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR));
     }

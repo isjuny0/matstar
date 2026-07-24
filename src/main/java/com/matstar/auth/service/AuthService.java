@@ -73,7 +73,7 @@ public class AuthService {
             );
             return new IdentityResult(identity, true);
         } catch (DataIntegrityViolationException ex) {
-            AuthIdentityEntity identity = authIdentityService.loadByProviderAndProviderSubject(
+            AuthIdentityEntity identity = authIdentityService.loadIdentityAfterConflict(
                     provider.name(),
                     principal.subject()
             );
