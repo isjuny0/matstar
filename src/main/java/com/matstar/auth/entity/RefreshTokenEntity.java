@@ -9,7 +9,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -46,9 +45,6 @@ public class RefreshTokenEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
-
     public RefreshTokenEntity(ProfileEntity profile, String provider, String tokenHash, Instant expiresAt) {
         this.profile = profile;
         this.provider = provider;
@@ -60,12 +56,6 @@ public class RefreshTokenEntity {
     void prePersist() {
         Instant now = Instant.now();
         createdAt = now;
-        updatedAt = now;
-    }
-
-    @PreUpdate
-    void preUpdate() {
-        updatedAt = Instant.now();
     }
 
     public boolean isExpired(Instant now) {
