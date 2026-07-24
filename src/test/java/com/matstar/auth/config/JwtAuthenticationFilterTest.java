@@ -1,0 +1,72 @@
+package com.matstar.auth.config;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matstar.auth.service.JwtTokenService;
+import com.matstar.global.exception.ApiException;
+import com.matstar.global.exception.GlobalErrorCode;
+import jakarta.servlet.FilterChain;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@DisplayName("JWT 인증 필터")
+class JwtAuthenticationFilterTest {
+
+    @Mock
+    private JwtTokenService jwtTokenService;
+
+    @Mock
+    private FilterChain filterChain;
+
+    @Test
+    @DisplayName("내부 오류는 500으로 응답한다")
+    void filterWritesInternalServerErrorForInternalFailure() throws Exception {
+        // given
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwtTokenService, new ObjectMapper());
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/restaurants/nearby");
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer access-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        when(jwtTokenService.validateAccessToken("access-token"))
+                .thenThrow(new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR));
+
+        // when
+        filter.doFilter(request, response, filterChain);
+
+        // then
+        assertThat(response.getStatus()).isEqualTo(500);
+        assertThat(response.getContentAsString()).contains("INTERNAL_SERVER_ERROR");
+        verify(filterChain, never()).doFilter(any(), any());
+    }
+
+    @Test
+    @DisplayName("잘못된 토큰은 401로 응답한다")
+    void filterWritesUnauthorizedForInvalidToken() throws Exception {
+        // given
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwtTokenService, new ObjectMapper());
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/restaurants/nearby");
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer access-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        when(jwtTokenService.validateAccessToken("access-token"))
+                .thenThrow(new ApiException(GlobalErrorCode.UNAUTHORIZED));
+
+        // when
+        filter.doFilter(request, response, filterChain);
+
+        // then
+        assertThat(response.getStatus()).isEqualTo(401);
+        assertThat(response.getContentAsString()).contains("UNAUTHORIZED");
+        verify(filterChain, never()).doFilter(any(), any());
+    }
+}

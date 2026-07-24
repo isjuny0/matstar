@@ -81,13 +81,15 @@ public class JwtTokenService {
             ProfileEntity profile = profileRepository.findById(profileId)
                     .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
             if (!profile.isActive()) {
-                throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
+                throw new ApiException(GlobalErrorCode.FORBIDDEN);
             }
             return new ProfilePrincipal(profileId);
         } catch (ApiException ex) {
             throw ex;
-        } catch (Exception ex) {
+        } catch (IllegalArgumentException | IOException ex) {
             throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
+        } catch (RuntimeException ex) {
+            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -152,20 +154,13 @@ public class JwtTokenService {
             return number.longValue();
         }
         if (value instanceof String string && !string.isBlank()) {
-            return Long.parseLong(string);
+            try {
+                return Long.parseLong(string);
+            } catch (NumberFormatException ex) {
+                throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
+            }
         }
         throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
-    }
-
-    private String resolveStringClaim(Object value) {
-        if (value == null) {
-            throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
-        }
-        String resolved = value.toString();
-        if (resolved.isBlank()) {
-            throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
-        }
-        return resolved;
     }
 
     public record AccessToken(

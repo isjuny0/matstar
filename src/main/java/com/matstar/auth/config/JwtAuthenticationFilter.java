@@ -3,8 +3,8 @@ package com.matstar.auth.config;
 import com.matstar.auth.domain.ProfilePrincipal;
 import com.matstar.auth.service.JwtTokenService;
 import com.matstar.global.exception.ApiException;
+import com.matstar.global.exception.ErrorCode;
 import com.matstar.global.dto.ResponseDto;
-import com.matstar.global.exception.GlobalErrorCode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -75,18 +75,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } catch (ApiException ex) {
             SecurityContextHolder.clearContext();
-            writeUnauthorizedResponse(response);
+            writeErrorResponse(response, ex.getErrorCode());
         }
     }
 
-    private void writeUnauthorizedResponse(HttpServletResponse response) throws IOException {
-        response.setStatus(GlobalErrorCode.UNAUTHORIZED.getHttpStatus().value());
+    private void writeErrorResponse(HttpServletResponse response, ErrorCode errorCode) throws IOException {
+        response.setStatus(errorCode.getHttpStatus().value());
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType("application/json");
         response.getWriter().write(objectMapper.writeValueAsString(
                 ResponseDto.ofFailure(
-                        GlobalErrorCode.UNAUTHORIZED.getErrorCode(),
-                        GlobalErrorCode.UNAUTHORIZED.getMessage()
+                        errorCode.getErrorCode(),
+                        errorCode.getMessage()
                 )
         ));
     }

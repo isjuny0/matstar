@@ -84,8 +84,8 @@ class AdminProfileControllerTest {
 
         mockMvc.perform(get("/api/ratings/me")
                         .header("Authorization", "Bearer " + user.accessToken()))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
         mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
