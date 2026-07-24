@@ -37,20 +37,16 @@ public class AuthIdentityEntity {
     @Column(name = "provider_subject", nullable = false, length = 200)
     private String providerSubject;
 
-    @Column(name = "provider_email", length = 255)
-    private String providerEmail;
-
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    public AuthIdentityEntity(ProfileEntity profile, String provider, String providerSubject, String providerEmail) {
+    public AuthIdentityEntity(ProfileEntity profile, String provider, String providerSubject) {
         this.profile = profile;
         this.provider = provider;
         this.providerSubject = providerSubject;
-        this.providerEmail = providerEmail;
     }
 
     @PrePersist

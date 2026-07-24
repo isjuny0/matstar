@@ -71,8 +71,7 @@ public class AuthService {
         AuthIdentityEntity identity = new AuthIdentityEntity(
                 savedProfile,
                 provider.name(),
-                principal.subject(),
-                null
+                principal.subject()
         );
         return authIdentityRepository.save(identity);
     }
