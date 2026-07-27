@@ -99,7 +99,43 @@ class RestaurantServiceTest {
     }
 
     @Test
-    @DisplayName("주변 식당 조회는 소수점 넷째 자리 차이를 같은 캐시로 재사용한다")
+    @DisplayName("주변 식당 조회는 요청 기준 거리로 다시 정렬한다")
+    void findNearbySortsResultsByRecalculatedDistance() {
+        // given
+        RestaurantEntity farRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "nearby-far",
+                "먼 식당",
+                "양식",
+                "부산",
+                35.1400,
+                129.1100
+        );
+        RestaurantEntity nearRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "nearby-near",
+                "가까운 식당",
+                "한식",
+                "부산",
+                35.1340317,
+                129.0999605
+        );
+        when(kakaoLocalRestaurantClient.searchNearby(35.1340317, 129.0999605, 2000, 10))
+                .thenReturn(List.of(farRestaurant, nearRestaurant));
+
+        // when
+        var responses = restaurantService.findNearby(35.1340317, 129.0999605, 2000, 10);
+
+        // then
+        assertThat(responses).hasSize(2);
+        assertThat(responses.get(0).providerPlaceId()).isEqualTo("nearby-near");
+        assertThat(responses.get(1).providerPlaceId()).isEqualTo("nearby-far");
+        assertThat(responses.get(0).distanceMeters()).isLessThan(responses.get(1).distanceMeters());
+        verify(kakaoLocalRestaurantClient, times(1)).searchNearby(35.1340317, 129.0999605, 2000, 10);
+    }
+
+    @Test
+    @DisplayName("주변 식당 조회는 소수점 넷째 자리 차이를 같은 캐시로 재사용하되 거리만 다시 계산한다")
     void findNearbyReusesCacheAcrossRoundedCoordinates() {
         // given
         RestaurantEntity restaurant = new RestaurantEntity(
@@ -119,7 +155,12 @@ class RestaurantServiceTest {
         var secondResponses = restaurantService.findNearby(35.1340399, 129.0999699, 2000, 10);
 
         // then
-        assertThat(firstResponses).isEqualTo(secondResponses);
+        assertThat(firstResponses).hasSize(1);
+        assertThat(secondResponses).hasSize(1);
+        assertThat(firstResponses.get(0).providerPlaceId()).isEqualTo("nearby-rounded-1");
+        assertThat(secondResponses.get(0).providerPlaceId()).isEqualTo("nearby-rounded-1");
+        assertThat(firstResponses.get(0).distanceMeters()).isEqualTo(0);
+        assertThat(secondResponses.get(0).distanceMeters()).isNotEqualTo(firstResponses.get(0).distanceMeters());
         assertThat(restaurantRepository.count()).isZero();
         verify(kakaoLocalRestaurantClient, times(1)).searchNearby(35.1340317, 129.0999605, 2000, 10);
     }
@@ -162,7 +203,7 @@ class RestaurantServiceTest {
     }
 
     @Test
-    @DisplayName("검색 결과는 소수점 넷째 자리 차이를 같은 캐시로 재사용한다")
+    @DisplayName("검색 결과는 소수점 넷째 자리 차이를 같은 캐시로 재사용하되 거리만 다시 계산한다")
     void searchReusesCacheAcrossRoundedCoordinates() {
         // given
         RestaurantEntity restaurant = new RestaurantEntity(
@@ -182,7 +223,12 @@ class RestaurantServiceTest {
         var secondResponses = restaurantService.search("국밥", 35.17964, 129.07564, 10);
 
         // then
-        assertThat(firstResponses).isEqualTo(secondResponses);
+        assertThat(firstResponses).hasSize(1);
+        assertThat(secondResponses).hasSize(1);
+        assertThat(firstResponses.get(0).providerPlaceId()).isEqualTo("search-rounded-1");
+        assertThat(secondResponses.get(0).providerPlaceId()).isEqualTo("search-rounded-1");
+        assertThat(firstResponses.get(0).distanceMeters()).isNotNull();
+        assertThat(secondResponses.get(0).distanceMeters()).isNotEqualTo(firstResponses.get(0).distanceMeters());
         assertThat(restaurantRepository.count()).isZero();
         verify(kakaoLocalRestaurantClient, times(1)).searchByKeyword("국밥", 35.17961, 129.07561, 10);
     }

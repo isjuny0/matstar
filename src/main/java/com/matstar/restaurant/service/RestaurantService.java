@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -23,32 +24,32 @@ public class RestaurantService {
     public List<RestaurantPreviewResponse> findNearby(double latitude, double longitude, int radiusMeters, int limit) {
         validatePositive(radiusMeters);
         validatePositive(limit);
-        return restaurantSearchCacheService.findNearby(
-                latitude,
-                longitude,
-                radiusMeters,
-                limit,
-                () -> toPreviewResponses(
-                        kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit),
+        return toPreviewResponses(
+                restaurantSearchCacheService.findNearby(
                         latitude,
-                        longitude
-                )
+                        longitude,
+                        radiusMeters,
+                        limit,
+                        () -> kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit)
+                ),
+                latitude,
+                longitude
         );
     }
 
     public List<RestaurantPreviewResponse> search(String query, Double latitude, Double longitude, int limit) {
         validateSearchQuery(query);
         validatePositive(limit);
-        return restaurantSearchCacheService.search(
-                query,
-                latitude,
-                longitude,
-                limit,
-                () -> toPreviewResponses(
-                        kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit),
+        return toPreviewResponses(
+                restaurantSearchCacheService.search(
+                        query,
                         latitude,
-                        longitude
-                )
+                        longitude,
+                        limit,
+                        () -> kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit)
+                ),
+                latitude,
+                longitude
         );
     }
 
@@ -69,6 +70,7 @@ public class RestaurantService {
                         restaurant.getLongitude(),
                         distanceMeters(latitude, longitude, restaurant)
                 ))
+                .sorted(Comparator.comparing(RestaurantPreviewResponse::distanceMeters, Comparator.nullsLast(Long::compareTo)))
                 .toList();
     }
 
