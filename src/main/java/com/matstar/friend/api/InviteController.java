@@ -2,7 +2,7 @@ package com.matstar.friend.api;
 
 import com.matstar.auth.profile.principal.ProfilePrincipal;
 import com.matstar.friend.api.dto.InviteLinkResponse;
-import com.matstar.friend.service.FriendConnectionService;
+import com.matstar.friend.service.InviteLinkService;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import jakarta.validation.constraints.NotBlank;
@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class InviteController {
 
-    private final FriendConnectionService friendConnectionService;
+    private final InviteLinkService inviteLinkService;
 
     @PostMapping
     public ResponseDto<InviteLinkResponse> createInviteLink(
@@ -29,7 +29,7 @@ public class InviteController {
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.CREATE_SUCCESS,
-                friendConnectionService.createInviteLink(profilePrincipal.profileId())
+                inviteLinkService.createInviteLink(profilePrincipal.profileId())
         );
     }
 
@@ -38,7 +38,7 @@ public class InviteController {
             @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @NotBlank @PathVariable String token
     ) {
-        friendConnectionService.acceptInviteLink(profilePrincipal.profileId(), token);
+        inviteLinkService.acceptInviteLink(profilePrincipal.profileId(), token);
         return ResponseDto.ofSuccess(SuccessMessage.OPERATION_SUCCESS);
     }
 
@@ -47,7 +47,7 @@ public class InviteController {
             @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @NotBlank @PathVariable String token
     ) {
-        friendConnectionService.revokeInviteLink(profilePrincipal.profileId(), token);
+        inviteLinkService.revokeInviteLink(profilePrincipal.profileId(), token);
         return ResponseDto.ofSuccess(SuccessMessage.DELETE_SUCCESS);
     }
 }

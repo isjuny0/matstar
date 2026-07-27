@@ -2,11 +2,10 @@ package com.matstar.friend.service;
 
 import com.matstar.auth.profile.entity.ProfileEntity;
 import com.matstar.auth.profile.repository.ProfileRepository;
-import com.matstar.friend.api.dto.FriendResponse;
 import com.matstar.friend.api.dto.InviteLinkResponse;
-import com.matstar.friend.repository.BlockRepository;
 import com.matstar.friend.entity.FollowEntity;
 import com.matstar.friend.entity.InviteLinkEntity;
+import com.matstar.friend.repository.BlockRepository;
 import com.matstar.friend.repository.FollowRepository;
 import com.matstar.friend.repository.InviteLinkRepository;
 import com.matstar.global.exception.ApiException;
@@ -18,14 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-public class FriendConnectionService {
+public class InviteLinkService {
 
     private static final Duration INVITE_LINK_TTL = Duration.ofHours(72);
     private static final int INVITE_LINK_MAX_USES = 10;
@@ -111,29 +107,6 @@ public class FriendConnectionService {
         }
 
         inviteLink.revoke(Instant.now());
-    }
-
-    @Transactional
-    public void deleteFriendRelation(Long profileId, Long friendProfileId) {
-        loadProfile(profileId);
-        followRepository.deleteByUserIdAndFriendUserId(profileId, friendProfileId);
-        followRepository.deleteByUserIdAndFriendUserId(friendProfileId, profileId);
-    }
-
-    @Transactional(readOnly = true)
-    public List<FriendResponse> getFriends(Long profileId) {
-        loadProfile(profileId);
-
-        List<FollowEntity> follows = followRepository.findAllByUserIdOrderByCreatedAtDesc(profileId);
-        Map<Long, ProfileEntity> profileById = new HashMap<>();
-        profileRepository.findAllById(follows.stream().map(FollowEntity::getFriendUserId).toList())
-                .forEach(profile -> profileById.put(profile.getId(), profile));
-
-        return follows.stream()
-                .map(follow -> profileById.get(follow.getFriendUserId()))
-                .filter(profile -> profile != null && profile.isActive())
-                .map(profile -> new FriendResponse(profile.getId(), profile.getNickname(), profile.getAvatarUrl()))
-                .toList();
     }
 
     private boolean isAlreadyConnected(Long firstProfileId, Long secondProfileId) {
