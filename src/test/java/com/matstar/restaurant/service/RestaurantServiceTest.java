@@ -1,7 +1,5 @@
 package com.matstar.restaurant.service;
 
-import com.matstar.rating.repository.IdempotencyRecordRepository;
-import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.api.dto.RestaurantResolveRequest;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
@@ -38,12 +36,6 @@ class RestaurantServiceTest {
 
     @SpyBean
     private RestaurantRepository restaurantRepository;
-
-    @Autowired
-    private RatingRepository ratingRepository;
-
-    @Autowired
-    private IdempotencyRecordRepository idempotencyRecordRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -209,8 +201,8 @@ class RestaurantServiceTest {
     }
 
     @Test
-    @DisplayName("검색 결과는 좌표가 조금만 달라도 각각 Kakao를 호출한다")
-    void searchCallsKakaoForNearbyCoordinates() {
+    @DisplayName("검색 결과는 서로 다른 좌표면 각각 Kakao를 호출한다")
+    void searchCallsKakaoForDifferentCoordinates() {
         // given
         RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
@@ -247,6 +239,32 @@ class RestaurantServiceTest {
         assertThat(restaurantRepository.count()).isZero();
         verify(kakaoLocalRestaurantClient, times(1)).searchByKeyword("국밥", 35.17961, 129.07561, 10);
         verify(kakaoLocalRestaurantClient, times(1)).searchByKeyword("국밥", 35.17964, 129.07564, 10);
+    }
+
+    @Test
+    @DisplayName("검색은 좌표 없이도 카카오를 호출한다")
+    void searchCallsKakaoWithoutCoordinates() {
+        // given
+        RestaurantEntity restaurant = new RestaurantEntity(
+                "KAKAO",
+                "search-null",
+                "국밥집",
+                "한식",
+                "부산",
+                35.1796,
+                129.0756
+        );
+        when(kakaoLocalRestaurantClient.searchByKeyword("국밥", null, null, 10))
+                .thenReturn(List.of(restaurant));
+
+        // when
+        var responses = restaurantService.search("국밥", null, null, 10);
+
+        // then
+        assertThat(responses).hasSize(1);
+        assertThat(responses.get(0).providerPlaceId()).isEqualTo("search-null");
+        assertThat(responses.get(0).distanceMeters()).isNull();
+        verify(kakaoLocalRestaurantClient, times(1)).searchByKeyword("국밥", null, null, 10);
     }
 
     @Test

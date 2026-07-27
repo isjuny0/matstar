@@ -3,8 +3,6 @@ package com.matstar.restaurant;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.restaurant.api.dto.RestaurantResolveRequest;
 import com.matstar.restaurant.entity.RestaurantEntity;
-import com.matstar.rating.repository.IdempotencyRecordRepository;
-import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.service.KakaoLocalRestaurantClient;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -42,12 +40,6 @@ class RestaurantControllerTest {
 
     @Autowired
     private RestaurantRepository restaurantRepository;
-
-    @Autowired
-    private RatingRepository ratingRepository;
-
-    @Autowired
-    private IdempotencyRecordRepository idempotencyRecordRepository;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -152,6 +144,23 @@ class RestaurantControllerTest {
                         .param("longitude", "126.9780")
                         .param("radiusMeters", "2000")
                         .param("limit", "-1"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("주변 식당 조회는 잘못된 반경을 거부한다")
+    void nearbyRejectsInvalidRadius() throws Exception {
+        // given
+
+        // when
+        mockMvc.perform(get("/api/restaurants/nearby")
+                        .param("latitude", "37.5665")
+                        .param("longitude", "126.9780")
+                        .param("radiusMeters", "0")
+                        .param("limit", "10"))
                 // then
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
