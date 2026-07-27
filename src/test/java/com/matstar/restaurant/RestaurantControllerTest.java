@@ -5,7 +5,6 @@ import com.matstar.restaurant.api.dto.RestaurantResolveRequest;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
-import com.matstar.restaurant.service.RestaurantSearchCacheService;
 import com.matstar.restaurant.service.KakaoLocalRestaurantClient;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -51,9 +50,6 @@ class RestaurantControllerTest {
     private IdempotencyRecordRepository idempotencyRecordRepository;
 
     @Autowired
-    private RestaurantSearchCacheService restaurantSearchCacheService;
-
-    @Autowired
     private ObjectMapper objectMapper;
 
     @Autowired
@@ -65,7 +61,6 @@ class RestaurantControllerTest {
     @BeforeEach
     void setUp() {
         TestDatabaseCleaner.clean(jdbcTemplate);
-        restaurantSearchCacheService.clear();
     }
 
     @Test

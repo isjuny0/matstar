@@ -18,20 +18,13 @@ import java.util.List;
 public class RestaurantService {
 
     private final KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
-    private final RestaurantSearchCacheService restaurantSearchCacheService;
     private final RestaurantPersistenceService restaurantPersistenceService;
 
     public List<RestaurantPreviewResponse> findNearby(double latitude, double longitude, int radiusMeters, int limit) {
         validatePositive(radiusMeters);
         validatePositive(limit);
         return toPreviewResponses(
-                restaurantSearchCacheService.findNearby(
-                        latitude,
-                        longitude,
-                        radiusMeters,
-                        limit,
-                        () -> kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit)
-                ),
+                kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit),
                 latitude,
                 longitude
         );
@@ -42,13 +35,7 @@ public class RestaurantService {
         validateSearchCoordinates(latitude, longitude);
         validatePositive(limit);
         return toPreviewResponses(
-                restaurantSearchCacheService.search(
-                        query,
-                        latitude,
-                        longitude,
-                        limit,
-                        () -> kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit)
-                ),
+                kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit),
                 latitude,
                 longitude
         );

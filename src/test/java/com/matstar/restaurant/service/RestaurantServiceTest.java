@@ -36,9 +36,6 @@ class RestaurantServiceTest {
     @Autowired
     private RestaurantService restaurantService;
 
-    @Autowired
-    private RestaurantSearchCacheService restaurantSearchCacheService;
-
     @SpyBean
     private RestaurantRepository restaurantRepository;
 
@@ -57,12 +54,11 @@ class RestaurantServiceTest {
     @BeforeEach
     void setUp() {
         TestDatabaseCleaner.clean(jdbcTemplate);
-        restaurantSearchCacheService.clear();
     }
 
     @Test
-    @DisplayName("주변 식당 조회는 검색 응답만 캐시하고 DB에는 저장하지 않는다")
-    void findNearbyCachesResultsWithoutSavingToDatabase() {
+    @DisplayName("주변 식당 조회는 같은 요청이 반복되면 매번 Kakao를 호출한다")
+    void findNearbyCallsKakaoEveryTime() {
         // given
         RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
@@ -95,7 +91,7 @@ class RestaurantServiceTest {
         assertThat(firstResponses.get(0).providerPlaceId()).isEqualTo("nearby-1");
         assertThat(firstResponses.get(0).distanceMeters()).isEqualTo(0);
         assertThat(restaurantRepository.count()).isZero();
-        verify(kakaoLocalRestaurantClient, times(1)).searchNearby(35.1340317, 129.0999605, 2000, 10);
+        verify(kakaoLocalRestaurantClient, times(2)).searchNearby(35.1340317, 129.0999605, 2000, 10);
     }
 
     @Test
@@ -135,8 +131,8 @@ class RestaurantServiceTest {
     }
 
     @Test
-    @DisplayName("주변 식당 조회는 좌표가 조금만 달라도 캐시를 재사용하지 않는다")
-    void findNearbyDoesNotReuseCacheAcrossNearbyCoordinates() {
+    @DisplayName("주변 식당 조회는 좌표가 조금만 달라도 각각 Kakao를 호출한다")
+    void findNearbyCallsKakaoForNearbyCoordinates() {
         // given
         RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
@@ -176,8 +172,8 @@ class RestaurantServiceTest {
     }
 
     @Test
-    @DisplayName("검색 결과도 동일 조건이면 캐시를 재사용한다")
-    void searchReusesCachedResults() {
+    @DisplayName("검색 결과는 같은 요청이 반복되면 매번 Kakao를 호출한다")
+    void searchCallsKakaoEveryTime() {
         // given
         RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
@@ -209,12 +205,12 @@ class RestaurantServiceTest {
         assertThat(firstResponses).isEqualTo(secondResponses);
         assertThat(firstResponses.get(0).providerPlaceId()).isEqualTo("search-1");
         assertThat(restaurantRepository.count()).isZero();
-        verify(kakaoLocalRestaurantClient, times(1)).searchByKeyword("국밥", 35.1796, 129.0756, 10);
+        verify(kakaoLocalRestaurantClient, times(2)).searchByKeyword("국밥", 35.1796, 129.0756, 10);
     }
 
     @Test
-    @DisplayName("검색 결과는 좌표가 조금만 달라도 캐시를 재사용하지 않는다")
-    void searchDoesNotReuseCacheAcrossNearbyCoordinates() {
+    @DisplayName("검색 결과는 좌표가 조금만 달라도 각각 Kakao를 호출한다")
+    void searchCallsKakaoForNearbyCoordinates() {
         // given
         RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
