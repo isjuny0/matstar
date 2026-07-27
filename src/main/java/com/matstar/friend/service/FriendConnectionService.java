@@ -89,8 +89,8 @@ public class FriendConnectionService {
         }
 
         try {
-            followRepository.save(new FollowEntity(inviterProfileId, accepterProfileId, now));
-            followRepository.save(new FollowEntity(accepterProfileId, inviterProfileId, now));
+            followRepository.save(new FollowEntity(inviterProfileId, accepterProfileId));
+            followRepository.save(new FollowEntity(accepterProfileId, inviterProfileId));
             inviteLink.incrementUseCount();
         } catch (DataIntegrityViolationException ex) {
             if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
@@ -124,7 +124,7 @@ public class FriendConnectionService {
     public List<FriendResponse> getFriends(Long profileId) {
         loadProfile(profileId);
 
-        List<FollowEntity> follows = followRepository.findAllByUserIdOrderByAcceptedAtDesc(profileId);
+        List<FollowEntity> follows = followRepository.findAllByUserIdOrderByCreatedAtDesc(profileId);
         Map<Long, ProfileEntity> profileById = new HashMap<>();
         profileRepository.findAllById(follows.stream().map(FollowEntity::getFriendUserId).toList())
                 .forEach(profile -> profileById.put(profile.getId(), profile));

@@ -27,16 +27,12 @@ public class FollowEntity {
     @Column(name = "following_id", nullable = false)
     private Long friendUserId;
 
-    @Column(name = "accepted_at")
-    private Instant acceptedAt;
-
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    public FollowEntity(Long userId, Long friendUserId, Instant acceptedAt) {
+    public FollowEntity(Long userId, Long friendUserId) {
         this.userId = userId;
         this.friendUserId = friendUserId;
-        this.acceptedAt = acceptedAt;
     }
 
     @PrePersist
@@ -44,9 +40,6 @@ public class FollowEntity {
         Instant now = Instant.now();
         if (createdAt == null) {
             createdAt = now;
-        }
-        if (acceptedAt == null) {
-            acceptedAt = createdAt;
         }
     }
 }

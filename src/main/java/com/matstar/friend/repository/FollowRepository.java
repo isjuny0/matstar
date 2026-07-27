@@ -25,5 +25,5 @@ public interface FollowRepository extends JpaRepository<FollowEntity, FollowId> 
             """)
     void deleteByProfileIdInEitherDirection(Long profileId);
 
-    List<FollowEntity> findAllByUserIdOrderByAcceptedAtDesc(Long userId);
+    List<FollowEntity> findAllByUserIdOrderByCreatedAtDesc(Long userId);
 }
