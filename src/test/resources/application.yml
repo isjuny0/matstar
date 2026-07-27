@@ -3,6 +3,5 @@ matstar:
     jwt-secret: test-jwt-secret
     issuer: test-issuer
     token-ttl: 30d
-    apple-client-id: test-apple-client-id
   admin:
     token: test-admin-token
