@@ -39,6 +39,7 @@ public class RestaurantService {
 
     public List<RestaurantPreviewResponse> search(String query, Double latitude, Double longitude, int limit) {
         validateSearchQuery(query);
+        validateSearchCoordinates(latitude, longitude);
         validatePositive(limit);
         return toPreviewResponses(
                 restaurantSearchCacheService.search(
@@ -91,6 +92,12 @@ public class RestaurantService {
 
     private void validateSearchQuery(String query) {
         if (!StringUtils.hasText(query)) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+    }
+
+    private void validateSearchCoordinates(Double latitude, Double longitude) {
+        if ((latitude == null) != (longitude == null)) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
     }

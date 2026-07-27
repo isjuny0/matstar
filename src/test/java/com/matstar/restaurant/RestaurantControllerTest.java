@@ -179,6 +179,22 @@ class RestaurantControllerTest {
 
     @Test
     @WithMockUser
+    @DisplayName("검색은 한쪽 좌표만 들어오면 거부한다")
+    void searchRejectsPartialCoordinates() throws Exception {
+        // given
+
+        // when
+        mockMvc.perform(get("/api/restaurants/search")
+                        .param("query", "국밥")
+                        .param("latitude", "35.1796")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @WithMockUser
     @DisplayName("주변 식당 조회는 반경과 limit를 카카오 상한으로 잘라 전달한다")
     void nearbyCapsRadiusAndLimitToKakaoMaximum() throws Exception {
         // given
