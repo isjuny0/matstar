@@ -55,39 +55,19 @@ public class InviteLinkService {
     @Transactional
     public void acceptInviteLink(Long accepterProfileId, String token) {
         ProfileEntity accepterProfile = loadProfile(accepterProfileId);
-        InviteLinkEntity inviteLink = inviteLinkRepository.findByTokenForUpdate(token)
-                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
-
-        Long inviterProfileId = inviteLink.getInviterId();
-        if (inviterProfileId.equals(accepterProfile.getId())) {
-            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
-        }
+        InviteLinkEntity inviteLink = loadInviteLink(token);
+        Long inviterProfileId = validateAcceptableInvitation(accepterProfile, inviteLink);
 
         lockFriendPair(inviterProfileId, accepterProfile.getId());
-
-        if (blockRepository.existsBetween(inviterProfileId, accepterProfile.getId())) {
-            throw new ApiException(GlobalErrorCode.FORBIDDEN);
-        }
-
+        validateInvitationIsNotBlocked(inviterProfileId, accepterProfile.getId());
         if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
             return;
         }
 
-        Instant now = Instant.now();
-        if (inviteLink.isRevoked()) {
-            throw new ApiException(GlobalErrorCode.INVITE_LINK_REVOKED);
-        }
-        if (inviteLink.isExpired(now)) {
-            throw new ApiException(GlobalErrorCode.INVITE_LINK_EXPIRED);
-        }
-        if (inviteLink.isExhausted()) {
-            throw new ApiException(GlobalErrorCode.INVITE_LINK_EXHAUSTED);
-        }
+        validateInviteLinkStatus(inviteLink);
 
         try {
-            followRepository.save(new FollowEntity(inviterProfileId, accepterProfileId));
-            followRepository.save(new FollowEntity(accepterProfileId, inviterProfileId));
-            inviteLink.incrementUseCount();
+            createBidirectionalFriendRelation(inviterProfileId, accepterProfileId, inviteLink);
         } catch (DataIntegrityViolationException ex) {
             if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
                 return;
@@ -112,6 +92,48 @@ public class InviteLinkService {
     private boolean isAlreadyConnected(Long firstProfileId, Long secondProfileId) {
         return followRepository.existsByUserIdAndFriendUserId(firstProfileId, secondProfileId)
                 || followRepository.existsByUserIdAndFriendUserId(secondProfileId, firstProfileId);
+    }
+
+    private InviteLinkEntity loadInviteLink(String token) {
+        return inviteLinkRepository.findByTokenForUpdate(token)
+                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+    }
+
+    private Long validateAcceptableInvitation(ProfileEntity accepterProfile, InviteLinkEntity inviteLink) {
+        Long inviterProfileId = inviteLink.getInviterId();
+        if (inviterProfileId.equals(accepterProfile.getId())) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+        return inviterProfileId;
+    }
+
+    private void validateInvitationIsNotBlocked(Long inviterProfileId, Long accepterProfileId) {
+        if (blockRepository.existsBetween(inviterProfileId, accepterProfileId)) {
+            throw new ApiException(GlobalErrorCode.FORBIDDEN);
+        }
+    }
+
+    private void validateInviteLinkStatus(InviteLinkEntity inviteLink) {
+        Instant now = Instant.now();
+        if (inviteLink.isRevoked()) {
+            throw new ApiException(GlobalErrorCode.INVITE_LINK_REVOKED);
+        }
+        if (inviteLink.isExpired(now)) {
+            throw new ApiException(GlobalErrorCode.INVITE_LINK_EXPIRED);
+        }
+        if (inviteLink.isExhausted()) {
+            throw new ApiException(GlobalErrorCode.INVITE_LINK_EXHAUSTED);
+        }
+    }
+
+    private void createBidirectionalFriendRelation(
+            Long inviterProfileId,
+            Long accepterProfileId,
+            InviteLinkEntity inviteLink
+    ) {
+        followRepository.save(new FollowEntity(inviterProfileId, accepterProfileId));
+        followRepository.save(new FollowEntity(accepterProfileId, inviterProfileId));
+        inviteLink.incrementUseCount();
     }
 
     private ProfileEntity loadProfile(Long profileId) {
