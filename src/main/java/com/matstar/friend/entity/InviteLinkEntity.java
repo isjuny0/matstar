@@ -79,10 +79,6 @@ public class InviteLinkEntity {
         return useCount >= maxUses;
     }
 
-    public boolean isUsable(Instant now) {
-        return !isRevoked() && !isExpired(now) && !isExhausted();
-    }
-
     public void incrementUseCount() {
         this.useCount++;
     }

@@ -2,7 +2,8 @@ package com.matstar.friend.api;
 
 import com.matstar.auth.profile.principal.ProfilePrincipal;
 import com.matstar.friend.api.dto.FriendResponse;
-import com.matstar.friend.service.FriendConnectionService;
+import com.matstar.friend.service.FriendQueryService;
+import com.matstar.friend.service.FriendRelationService;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import jakarta.validation.constraints.Positive;
@@ -23,7 +24,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class FriendController {
 
-    private final FriendConnectionService friendConnectionService;
+    private final FriendQueryService friendQueryService;
+    private final FriendRelationService friendRelationService;
 
     @GetMapping
     public ResponseDto<List<FriendResponse>> getFriends(
@@ -31,7 +33,7 @@ public class FriendController {
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                friendConnectionService.getFriends(profilePrincipal.profileId())
+                friendQueryService.getFriends(profilePrincipal.profileId())
         );
     }
 
@@ -40,7 +42,7 @@ public class FriendController {
             @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @Positive @PathVariable Long friendProfileId
     ) {
-        friendConnectionService.deleteFriendRelation(profilePrincipal.profileId(), friendProfileId);
+        friendRelationService.deleteFriendRelation(profilePrincipal.profileId(), friendProfileId);
         return ResponseDto.ofSuccess(SuccessMessage.DELETE_SUCCESS);
     }
 }

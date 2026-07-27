@@ -28,6 +28,11 @@ import com.matstar.support.TestDatabaseCleaner;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -263,6 +268,54 @@ class BlockControllerTest {
                 .andExpect(jsonPath("$.content.items[0].name").value(restaurant.getName()))
                 .andExpect(jsonPath("$.content.items[0].category").value(restaurant.getCategory()))
                 .andExpect(jsonPath("$.content.items[0].averageScore").value(4.0));
+    }
+
+    @Test
+    @DisplayName("차단과 차단 해제가 동시에 들어와도 관계가 깨지지 않는다")
+    void blockAndUnblockConcurrentlyKeepConsistentState() throws Exception {
+        // given
+        AuthSession blocker = loginAndGetSession("friend-block-race-owner");
+        AuthSession blocked = loginAndGetSession("friend-block-race-target");
+
+        mockMvc.perform(post("/api/blocks/{userId}", blocked.profileId())
+                        .header("Authorization", "Bearer " + blocker.accessToken()))
+                .andExpect(status().isOk());
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch startGate = new CountDownLatch(1);
+
+        try {
+            Future<Void> block = executor.submit(() -> {
+                startGate.await(5, TimeUnit.SECONDS);
+                mockMvc.perform(post("/api/blocks/{userId}", blocked.profileId())
+                                .header("Authorization", "Bearer " + blocker.accessToken()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value("SUCCESS"));
+                return null;
+            });
+
+            Future<Void> unblock = executor.submit(() -> {
+                startGate.await(5, TimeUnit.SECONDS);
+                mockMvc.perform(delete("/api/blocks/{userId}", blocked.profileId())
+                                .header("Authorization", "Bearer " + blocker.accessToken()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value("SUCCESS"));
+                return null;
+            });
+
+            startGate.countDown();
+            block.get(5, TimeUnit.SECONDS);
+            unblock.get(5, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(followRepository.count()).isZero();
+        assertThat(
+                blockRepository.findAllByBlockerIdOrderByCreatedAtDesc(blocker.profileId()).stream()
+                        .filter(block -> block.getBlockedId().equals(blocked.profileId()))
+                        .count()
+        ).isLessThanOrEqualTo(1);
     }
 
     private String createInviteToken(String accessToken) throws Exception {

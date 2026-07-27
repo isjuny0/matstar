@@ -104,6 +104,26 @@ class FriendControllerTest {
     }
 
     @Test
+    @DisplayName("상대 프로필이 이미 삭제돼도 친구 관계 삭제는 성공한다")
+    void deleteFriendRelationSucceedsWhenTargetProfileIsMissing() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("friend-owner-missing-target");
+        AuthSession accepter = loginAndGetSession("friend-accepter-missing-target");
+
+        jdbcTemplate.update("delete from auth_identities where profile_id = ?", accepter.profileId());
+        jdbcTemplate.update("delete from profiles where id = ?", accepter.profileId());
+
+        // when
+        mockMvc.perform(delete("/api/follows/{friendProfileId}", accepter.profileId())
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(followRepository.count()).isEqualTo(0);
+    }
+
+    @Test
     @DisplayName("친구 목록을 조회하면 연결된 프로필이 반환된다")
     void getFriendsReturnsConnectedProfiles() throws Exception {
         // given

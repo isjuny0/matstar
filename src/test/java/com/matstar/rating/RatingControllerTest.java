@@ -615,8 +615,8 @@ class RatingControllerTest {
         AuthSession friend = loginAndGetSession("rating-list-user-2");
         AuthSession stranger = loginAndGetSession("rating-list-user-3");
 
-        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
-        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId()));
 
         postRating(owner.accessToken(), "rating-list-restaurant-key-1", """
                 {
@@ -672,8 +672,8 @@ class RatingControllerTest {
         AuthSession owner = loginAndGetSession("rating-list-user-null-1");
         AuthSession friend = loginAndGetSession("rating-list-user-null-2");
 
-        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
-        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId()));
 
         postRating(friend.accessToken(), "rating-list-restaurant-null-key-1", """
                 {
@@ -712,8 +712,8 @@ class RatingControllerTest {
         AuthSession owner = loginAndSession("rating-list-suspended-owner");
         AuthSession friend = loginAndSession("rating-list-suspended-friend");
 
-        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
-        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId()));
 
         postRating(owner.accessToken(), "rating-list-restaurant-suspended-key-1", """
                 {
@@ -787,8 +787,8 @@ class RatingControllerTest {
         AuthSession friend = loginAndGetSession("map-rating-friend");
         AuthSession stranger = loginAndGetSession("map-rating-stranger");
 
-        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
-        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId()));
 
         postRating(owner.accessToken(), "map-rating-key-1", """
                 {
@@ -872,8 +872,8 @@ class RatingControllerTest {
         AuthSession owner = loginAndSession("map-rating-suspended-owner");
         AuthSession friend = loginAndSession("map-rating-suspended-friend");
 
-        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
-        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId()));
 
         postRating(owner.accessToken(), "map-rating-suspended-key-1", """
                 {
@@ -931,8 +931,8 @@ class RatingControllerTest {
         AuthSession owner = loginAndGetSession("map-rating-mine-owner");
         AuthSession friend = loginAndGetSession("map-rating-mine-friend");
 
-        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId(), Instant.now()));
-        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId(), Instant.now()));
+        followRepository.save(new FollowEntity(owner.profileId(), friend.profileId()));
+        followRepository.save(new FollowEntity(friend.profileId(), owner.profileId()));
 
         postRating(owner.accessToken(), "map-rating-mine-key-1", """
                 {
