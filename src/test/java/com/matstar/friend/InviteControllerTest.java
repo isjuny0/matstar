@@ -6,6 +6,7 @@ import com.matstar.auth.login.dto.SocialLoginRequest;
 import com.matstar.auth.login.domain.AuthProvider;
 import com.matstar.auth.identity.repository.AuthIdentityRepository;
 import com.matstar.auth.profile.repository.ProfileRepository;
+import com.matstar.friend.repository.BlockRepository;
 import com.matstar.friend.repository.FollowRepository;
 import com.matstar.friend.repository.InviteLinkRepository;
 import com.matstar.global.exception.GlobalErrorCode;
@@ -61,6 +62,9 @@ class InviteControllerTest {
 
     @Autowired
     private FollowRepository followRepository;
+
+    @Autowired
+    private BlockRepository blockRepository;
 
     @BeforeEach
     void setUp() {
@@ -140,7 +144,52 @@ class InviteControllerTest {
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
         assertThat(followRepository.count()).isEqualTo(2);
+        assertThat(followRepository.existsByUserIdAndFriendUserId(inviter.profileId(), accepter.profileId())).isTrue();
+        assertThat(followRepository.existsByUserIdAndFriendUserId(accepter.profileId(), inviter.profileId())).isTrue();
         assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("같은 초대 토큰을 동시에 수락해도 친구 관계는 한 번만 생성된다")
+    void acceptSameInviteLinkConcurrentlyCreatesFriendRelationOnce() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-owner-token");
+        String token = createInviteToken(inviter.accessToken());
+        AuthSession accepter = loginAndGetSession("invite-friend-token");
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch startGate = new CountDownLatch(1);
+
+        try {
+            Future<Void> first = executor.submit(() -> {
+                startGate.await(5, TimeUnit.SECONDS);
+                mockMvc.perform(post("/api/invites/{token}/accept", token)
+                                .header("Authorization", "Bearer " + accepter.accessToken()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value("SUCCESS"));
+                return null;
+            });
+
+            Future<Void> second = executor.submit(() -> {
+                startGate.await(5, TimeUnit.SECONDS);
+                mockMvc.perform(post("/api/invites/{token}/accept", token)
+                                .header("Authorization", "Bearer " + accepter.accessToken()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value("SUCCESS"));
+                return null;
+            });
+
+            startGate.countDown();
+            first.get(5, TimeUnit.SECONDS);
+            second.get(5, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(followRepository.count()).isEqualTo(2);
+        assertThat(followRepository.existsByUserIdAndFriendUserId(inviter.profileId(), accepter.profileId())).isTrue();
+        assertThat(followRepository.existsByUserIdAndFriendUserId(accepter.profileId(), inviter.profileId())).isTrue();
+        assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isEqualTo(1);
     }
 
     @Test
@@ -167,6 +216,9 @@ class InviteControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(followRepository.count()).isEqualTo(2);
+        assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isEqualTo(1);
     }
 
     @Test
@@ -191,6 +243,9 @@ class InviteControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(followRepository.count()).isEqualTo(2);
+        assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isEqualTo(1);
     }
 
     @Test
@@ -216,6 +271,53 @@ class InviteControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(followRepository.count()).isEqualTo(2);
+        assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("초대 수락과 차단이 동시에 들어와도 차단 상태가 유지된다")
+    void acceptInviteLinkAndBlockConcurrentlyKeepsBlockedState() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-block-owner");
+        AuthSession accepter = loginAndGetSession("invite-block-target");
+        String token = createInviteToken(inviter.accessToken());
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch startGate = new CountDownLatch(1);
+
+        try {
+            Future<Void> accept = executor.submit(() -> {
+                startGate.await(5, TimeUnit.SECONDS);
+                int status = mockMvc.perform(post("/api/invites/{token}/accept", token)
+                                .header("Authorization", "Bearer " + accepter.accessToken()))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus();
+                assertThat(status).isIn(200, 403);
+                return null;
+            });
+
+            Future<Void> block = executor.submit(() -> {
+                startGate.await(5, TimeUnit.SECONDS);
+                mockMvc.perform(post("/api/blocks/{userId}", accepter.profileId())
+                                .header("Authorization", "Bearer " + inviter.accessToken()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value("SUCCESS"));
+                return null;
+            });
+
+            startGate.countDown();
+            accept.get(5, TimeUnit.SECONDS);
+            block.get(5, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(followRepository.count()).isZero();
+        assertThat(blockRepository.existsBetween(inviter.profileId(), accepter.profileId())).isTrue();
+        assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isIn(0, 1);
     }
 
     @Test
