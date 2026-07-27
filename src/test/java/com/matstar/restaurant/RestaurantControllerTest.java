@@ -57,8 +57,8 @@ class RestaurantControllerTest {
 
     @Test
     @WithMockUser
-    @DisplayName("주변 식당은 거리순으로 반환된다")
-    void nearbyReturnsRestaurantsSortedByDistance() throws Exception {
+    @DisplayName("주변 식당은 재계산한 거리순으로 반환된다")
+    void nearbyReturnsRestaurantsSortedByRecalculatedDistance() throws Exception {
         // given
         RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
@@ -183,7 +183,7 @@ class RestaurantControllerTest {
 
     @Test
     @WithMockUser
-    @DisplayName("검색은 한쪽 좌표만 들어오면 거부한다")
+    @DisplayName("검색은 좌표가 한쪽만 들어오면 거부한다")
     void searchRejectsPartialCoordinates() throws Exception {
         // given
 

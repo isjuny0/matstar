@@ -123,8 +123,8 @@ class RestaurantServiceTest {
     }
 
     @Test
-    @DisplayName("주변 식당 조회는 좌표가 조금만 달라도 각각 Kakao를 호출한다")
-    void findNearbyCallsKakaoForNearbyCoordinates() {
+    @DisplayName("주변 식당 조회는 좌표가 달라지면 매번 Kakao를 호출한다")
+    void findNearbyCallsKakaoForDifferentCoordinates() {
         // given
         RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
@@ -242,7 +242,7 @@ class RestaurantServiceTest {
     }
 
     @Test
-    @DisplayName("검색은 좌표 없이도 카카오를 호출한다")
+    @DisplayName("검색은 좌표 없이도 Kakao 키워드 검색을 호출한다")
     void searchCallsKakaoWithoutCoordinates() {
         // given
         RestaurantEntity restaurant = new RestaurantEntity(

@@ -92,7 +92,7 @@ class KakaoLocalRestaurantClientTest {
     }
 
     @Test
-    @DisplayName("주변 식당 검색도 음식점(FD6)만 반환한다")
+    @DisplayName("주변 식당 검색은 음식점(FD6)만 반환한다")
     void searchNearbyReturnsOnlyFoodRestaurants() throws IOException {
         // given
         AtomicReference<String> requestedQuery = new AtomicReference<>();
