@@ -141,6 +141,18 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("잘못된 JSON 바디는 요청을 거부한다")
+    void loginRejectsMalformedJson() throws Exception {
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"KAKAO\""))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
     @DisplayName("잘못된 외부 토큰은 거부한다")
     void loginRejectsInvalidExternalToken() throws Exception {
         // given
