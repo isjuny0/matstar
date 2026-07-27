@@ -1,6 +1,6 @@
 package com.matstar.rating.entity;
 
-import com.matstar.auth.entity.ProfileEntity;
+import com.matstar.auth.profile.entity.ProfileEntity;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

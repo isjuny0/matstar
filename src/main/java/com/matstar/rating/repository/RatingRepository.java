@@ -1,7 +1,7 @@
 package com.matstar.rating.repository;
 
 import com.matstar.rating.entity.RatingEntity;
-import com.matstar.auth.entity.ProfileStatus;
+import com.matstar.auth.profile.entity.ProfileStatus;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;

@@ -1,6 +1,6 @@
 package com.matstar.rating.api;
 
-import com.matstar.auth.domain.AuthenticatedProfile;
+import com.matstar.auth.profile.principal.ProfilePrincipal;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import com.matstar.rating.api.dto.RatingCreateRequest;
@@ -38,55 +38,55 @@ public class RatingController {
 
     @GetMapping("/me")
     public ResponseDto<List<RatingListResponse>> myRatings(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                ratingService.getMyRatings(authenticatedProfile.profileId())
+                ratingService.getMyRatings(profilePrincipal.profileId())
         );
     }
 
     @GetMapping("/restaurants/{restaurantId}")
     public ResponseDto<RestaurantRatingsResponse> ratingsByRestaurant(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @Positive @PathVariable Long restaurantId
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                ratingService.getRestaurantRatings(authenticatedProfile.profileId(), restaurantId)
+                ratingService.getRestaurantRatings(profilePrincipal.profileId(), restaurantId)
         );
     }
 
     @PostMapping
     public ResponseDto<RatingResponse> create(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @NotBlank @Size(max = 120) @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody RatingCreateRequest request
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.CREATE_SUCCESS,
-                ratingService.createRating(authenticatedProfile.profileId(), idempotencyKey, request)
+                ratingService.createRating(profilePrincipal.profileId(), idempotencyKey, request)
         );
     }
 
     @PatchMapping("/{ratingId}")
     public ResponseDto<RatingResponse> update(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @Positive @PathVariable Long ratingId,
             @Valid @RequestBody RatingUpdateRequest request
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.UPDATE_SUCCESS,
-                ratingService.updateRating(authenticatedProfile.profileId(), ratingId, request)
+                ratingService.updateRating(profilePrincipal.profileId(), ratingId, request)
         );
     }
 
     @DeleteMapping("/{ratingId}")
     public ResponseDto<Void> delete(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @Positive @PathVariable Long ratingId
     ) {
-        ratingService.deleteRating(authenticatedProfile.profileId(), ratingId);
+        ratingService.deleteRating(profilePrincipal.profileId(), ratingId);
         return ResponseDto.ofSuccess(SuccessMessage.DELETE_SUCCESS);
     }
 }

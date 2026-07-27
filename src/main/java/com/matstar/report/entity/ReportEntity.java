@@ -1,6 +1,6 @@
 package com.matstar.report.entity;
 
-import com.matstar.auth.entity.ProfileEntity;
+import com.matstar.auth.profile.entity.ProfileEntity;
 import com.matstar.report.domain.ReportStatus;
 import com.matstar.report.domain.ReportTargetType;
 import jakarta.persistence.Column;

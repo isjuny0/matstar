@@ -2,9 +2,9 @@ package com.matstar.rating;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.matstar.auth.api.dto.SocialLoginRequest;
-import com.matstar.auth.domain.AuthProvider;
-import com.matstar.auth.repository.AuthIdentityRepository;
+import com.matstar.auth.login.dto.SocialLoginRequest;
+import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.identity.repository.AuthIdentityRepository;
 import com.matstar.friend.entity.FollowEntity;
 import com.matstar.friend.repository.FollowRepository;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
@@ -1147,7 +1147,7 @@ class RatingControllerTest {
     }
 
     private AuthSession loginAndSession(String externalToken) throws Exception {
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken, null);
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken);
         String responseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))

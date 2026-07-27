@@ -1,6 +1,6 @@
 package com.matstar.rating.service;
 
-import com.matstar.auth.entity.ProfileEntity;
+import com.matstar.auth.profile.entity.ProfileEntity;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.api.dto.RatingCreateRequest;
@@ -9,7 +9,7 @@ import com.matstar.rating.api.dto.RatingUpdateRequest;
 import com.matstar.rating.entity.IdempotencyRecordEntity;
 import com.matstar.rating.entity.RatingEntity;
 import com.matstar.rating.repository.RatingRepository;
-import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import lombok.RequiredArgsConstructor;

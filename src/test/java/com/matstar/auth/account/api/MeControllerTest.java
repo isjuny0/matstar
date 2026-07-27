@@ -1,0 +1,196 @@
+package com.matstar.auth.account.api;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matstar.auth.token.api.RefreshTokenRequest;
+import com.matstar.auth.login.dto.SocialLoginRequest;
+import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.identity.repository.AuthIdentityRepository;
+import com.matstar.auth.profile.repository.ProfileRepository;
+import com.matstar.friend.repository.FollowRepository;
+import com.matstar.friend.repository.InviteLinkRepository;
+import com.matstar.rating.api.dto.RatingCreateRequest;
+import com.matstar.rating.repository.IdempotencyRecordRepository;
+import com.matstar.rating.repository.RatingRepository;
+import com.matstar.report.api.dto.ReportCreateRequest;
+import com.matstar.report.domain.ReportTargetType;
+import com.matstar.report.repository.ReportRepository;
+import com.matstar.restaurant.entity.RestaurantEntity;
+import com.matstar.restaurant.repository.RestaurantRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import com.matstar.support.TestDatabaseCleaner;
+
+import java.math.BigDecimal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DisplayName("내 계정")
+class MeControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private ProfileRepository profileRepository;
+
+    @Autowired
+    private AuthIdentityRepository authIdentityRepository;
+
+    @Autowired
+    private FollowRepository followRepository;
+
+    @Autowired
+    private InviteLinkRepository inviteLinkRepository;
+
+    @Autowired
+    private RatingRepository ratingRepository;
+
+    @Autowired
+    private ReportRepository reportRepository;
+
+    @Autowired
+    private IdempotencyRecordRepository idempotencyRecordRepository;
+
+    @Autowired
+    private RestaurantRepository restaurantRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void setUp() {
+        TestDatabaseCleaner.clean(jdbcTemplate);
+    }
+
+    @Test
+    @DisplayName("계정을 탈퇴하면 관련 데이터가 삭제되고 기존 토큰은 더 이상 사용할 수 없다")
+    void deleteAccountRemovesRelatedDataAndInvalidatesToken() throws Exception {
+        // given
+        AuthSession owner = loginAndGetSession("friend-account-delete-owner");
+        AuthSession friend = loginAndGetSession("friend-account-delete-friend");
+        String inviteToken = createInviteToken(owner.accessToken());
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "account-delete-restaurant",
+                "탈퇴 검증 식당",
+                "한식",
+                "부산",
+                35.1796,
+                129.0756
+        ));
+
+        mockMvc.perform(post("/api/invites/{token}/accept", inviteToken)
+                        .header("Authorization", "Bearer " + friend.accessToken()))
+                .andExpect(status().isOk());
+
+        postRating(owner.accessToken(), restaurant.getId(), "rating-account-delete-key");
+        createReport(owner.accessToken(), friend.profileId());
+        jdbcTemplate.update(
+                "insert into blocks (blocker_id, blocked_id, created_at) values (?, ?, current_timestamp), (?, ?, current_timestamp)",
+                owner.profileId(), friend.profileId(),
+                friend.profileId(), owner.profileId()
+        );
+
+        // when
+        mockMvc.perform(delete("/api/me")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(profileRepository.count()).isEqualTo(1);
+        assertThat(authIdentityRepository.count()).isEqualTo(1);
+        assertThat(followRepository.count()).isEqualTo(0);
+        assertThat(inviteLinkRepository.count()).isEqualTo(0);
+        assertThat(ratingRepository.count()).isEqualTo(0);
+        assertThat(reportRepository.count()).isEqualTo(0);
+        assertThat(idempotencyRecordRepository.count()).isEqualTo(0);
+
+        mockMvc.perform(get("/api/ratings/me")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(owner.refreshToken()))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    private void postRating(String accessToken, Long restaurantId, String idempotencyKey) throws Exception {
+        RatingCreateRequest request = new RatingCreateRequest(restaurantId, BigDecimal.valueOf(4.0), "탈퇴 검증");
+        mockMvc.perform(post("/api/ratings")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("Idempotency-Key", idempotencyKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk());
+    }
+
+    private void createReport(String accessToken, Long targetProfileId) throws Exception {
+        ReportCreateRequest request = new ReportCreateRequest(ReportTargetType.USER, targetProfileId, "탈퇴 검증 신고");
+        mockMvc.perform(post("/api/reports")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk());
+    }
+
+    private String createInviteToken(String accessToken) throws Exception {
+        String responseBody = mockMvc.perform(post("/api/invites")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        return objectMapper.readTree(responseBody)
+                .path("content")
+                .path("token")
+                .asText();
+    }
+
+    private AuthSession loginAndGetSession(String externalToken) throws Exception {
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken);
+
+        String responseBody = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode content = objectMapper.readTree(responseBody).path("content");
+        return new AuthSession(
+                content.path("profile").path("id").asLong(),
+                content.path("accessToken").asText(),
+                content.path("refreshToken").asText()
+        );
+    }
+
+    private record AuthSession(Long profileId, String accessToken, String refreshToken) {
+    }
+}

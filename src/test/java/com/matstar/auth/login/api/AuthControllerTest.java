@@ -1,0 +1,232 @@
+package com.matstar.auth.login.api;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.matstar.auth.login.dto.SocialLoginRequest;
+import com.matstar.auth.token.api.RefreshTokenRequest;
+import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.identity.repository.AuthIdentityRepository;
+import com.matstar.auth.profile.repository.ProfileRepository;
+import com.matstar.auth.token.repository.RefreshTokenRepository;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import com.matstar.support.TestDatabaseCleaner;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DisplayName("인증 컨트롤러")
+class AuthControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private ProfileRepository profileRepository;
+
+    @Autowired
+    private AuthIdentityRepository authIdentityRepository;
+
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void setUp() {
+        TestDatabaseCleaner.clean(jdbcTemplate);
+    }
+
+    @Test
+    @DisplayName("카카오 로그인 시 프로필과 JWT를 생성한다")
+    void loginCreatesProfileAndJwt() throws Exception {
+        // given
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "kakao-token-123");
+
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.accessToken").exists())
+                .andExpect(jsonPath("$.content.refreshToken").exists())
+                .andExpect(jsonPath("$.content.createdProfile").value(true))
+                .andExpect(jsonPath("$.content.profile.nickname").value(org.hamcrest.Matchers.startsWith("kakao_")));
+
+        assertThat(profileRepository.count()).isEqualTo(1);
+        assertThat(authIdentityRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("같은 토큰으로 다시 로그인하면 기존 인증 정보를 재사용한다")
+    void loginWithSameTokenReusesIdentity() throws Exception {
+        // given
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "kakao-token-123");
+
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.createdProfile").value(true));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.createdProfile").value(false))
+                .andExpect(jsonPath("$.content.refreshToken").exists());
+
+        assertThat(profileRepository.findAll().get(0).getNickname()).startsWith("kakao_");
+        assertThat(profileRepository.count()).isEqualTo(1);
+        assertThat(authIdentityRepository.count()).isEqualTo(1);
+        assertThat(refreshTokenRepository.countByProfileIdAndRevokedAtIsNull(profileRepository.findAll().get(0).getId()))
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("provider가 없으면 요청을 거부한다")
+    void loginRejectsMissingProvider() throws Exception {
+        // given
+        String requestBody = """
+                {
+                  "externalToken": "kakao-token-123"
+                }
+                """;
+
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("externalToken이 없으면 요청을 거부한다")
+    void loginRejectsMissingExternalToken() throws Exception {
+        // given
+        String requestBody = """
+                {
+                  "provider": "KAKAO"
+                }
+                """;
+
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("잘못된 JSON 바디는 요청을 거부한다")
+    void loginRejectsMalformedJson() throws Exception {
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"KAKAO\""))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("잘못된 외부 토큰은 거부한다")
+    void loginRejectsInvalidExternalToken() throws Exception {
+        // given
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, "invalid-token");
+
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                // then
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("refresh token으로 access token을 재발급한다")
+    void refreshTokenIssuesNewAccessToken() throws Exception {
+        // given
+        AuthSession session = loginAndGetSession("kakao-token-refresh");
+
+        // when
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.accessToken").exists())
+                .andExpect(jsonPath("$.content.refreshToken").exists())
+                .andExpect(jsonPath("$.content.profile.id").value(session.profileId()));
+
+        assertThat(refreshTokenRepository.countByProfileIdAndRevokedAtIsNull(session.profileId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("로그아웃하면 refresh token은 다시 사용할 수 없다")
+    void logoutRevokesRefreshToken() throws Exception {
+        // given
+        AuthSession session = loginAndGetSession("kakao-token-logout");
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        // when
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                // then
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    private AuthSession loginAndGetSession(String externalToken) throws Exception {
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken);
+
+        String responseBody = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode content = objectMapper.readTree(responseBody).path("content");
+        return new AuthSession(
+                content.path("profile").path("id").asLong(),
+                content.path("accessToken").asText(),
+                content.path("refreshToken").asText()
+        );
+    }
+
+    private record AuthSession(Long profileId, String accessToken, String refreshToken) {
+    }
+}

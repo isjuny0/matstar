@@ -23,7 +23,7 @@ public interface BlockRepository extends JpaRepository<BlockEntity, BlockId> {
             where block.blockerId = :profileId
                or block.blockedId = :profileId
             """)
-    void deleteByProfileId(@Param("profileId") Long profileId);
+    void deleteByProfileIdInEitherDirection(@Param("profileId") Long profileId);
 
     @Query("""
             select case when count(block) > 0 then true else false end

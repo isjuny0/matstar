@@ -2,11 +2,11 @@ package com.matstar.friend;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.matstar.auth.api.dto.SocialLoginRequest;
-import com.matstar.auth.domain.AuthProvider;
-import com.matstar.auth.entity.ProfileEntity;
-import com.matstar.auth.repository.AuthIdentityRepository;
-import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.auth.login.dto.SocialLoginRequest;
+import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.profile.entity.ProfileEntity;
+import com.matstar.auth.identity.repository.AuthIdentityRepository;
+import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.friend.repository.BlockRepository;
 import com.matstar.friend.repository.FollowRepository;
 import com.matstar.friend.repository.InviteLinkRepository;
@@ -280,7 +280,7 @@ class BlockControllerTest {
     }
 
     private AuthSession loginAndGetSession(String externalToken) throws Exception {
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken, null);
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken);
 
         String responseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

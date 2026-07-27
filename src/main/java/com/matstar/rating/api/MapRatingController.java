@@ -1,6 +1,6 @@
 package com.matstar.rating.api;
 
-import com.matstar.auth.domain.AuthenticatedProfile;
+import com.matstar.auth.profile.principal.ProfilePrincipal;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import com.matstar.rating.api.dto.MapRatingPageResponse;
@@ -27,7 +27,7 @@ public class MapRatingController {
 
     @GetMapping("/ratings")
     public ResponseDto<MapRatingPageResponse> ratings(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @NotBlank @RequestParam String bbox,
             @RequestParam(required = false) Long cursor,
             @RequestParam(required = false) String category,
@@ -36,7 +36,7 @@ public class MapRatingController {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
                 ratingService.getMapRatings(
-                        authenticatedProfile.profileId(),
+                        profilePrincipal.profileId(),
                         bbox,
                         cursor,
                         category,

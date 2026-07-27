@@ -1,6 +1,6 @@
 package com.matstar.report.api;
 
-import com.matstar.auth.domain.AuthenticatedProfile;
+import com.matstar.auth.profile.principal.ProfilePrincipal;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import com.matstar.report.api.dto.ReportCreateRequest;
@@ -24,10 +24,10 @@ public class ReportController {
 
     @PostMapping
     public ResponseDto<Void> createReport(
-            @AuthenticationPrincipal AuthenticatedProfile authenticatedProfile,
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @Valid @RequestBody ReportCreateRequest request
     ) {
-        reportService.createReport(authenticatedProfile.profileId(), request);
+        reportService.createReport(profilePrincipal.profileId(), request);
         return ResponseDto.ofSuccess(SuccessMessage.CREATE_SUCCESS);
     }
 }

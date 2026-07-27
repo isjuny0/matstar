@@ -1,7 +1,7 @@
 package com.matstar.friend.service;
 
-import com.matstar.auth.entity.ProfileEntity;
-import com.matstar.auth.repository.ProfileRepository;
+import com.matstar.auth.profile.entity.ProfileEntity;
+import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.friend.api.dto.BlockedProfileResponse;
 import com.matstar.friend.entity.BlockEntity;
 import com.matstar.friend.repository.BlockRepository;
