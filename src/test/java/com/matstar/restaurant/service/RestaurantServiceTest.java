@@ -1,7 +1,5 @@
 package com.matstar.restaurant.service;
 
-import com.matstar.rating.repository.IdempotencyRecordRepository;
-import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.api.dto.RestaurantResolveRequest;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
@@ -36,17 +34,8 @@ class RestaurantServiceTest {
     @Autowired
     private RestaurantService restaurantService;
 
-    @Autowired
-    private RestaurantSearchCacheService restaurantSearchCacheService;
-
     @SpyBean
     private RestaurantRepository restaurantRepository;
-
-    @Autowired
-    private RatingRepository ratingRepository;
-
-    @Autowired
-    private IdempotencyRecordRepository idempotencyRecordRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -57,12 +46,11 @@ class RestaurantServiceTest {
     @BeforeEach
     void setUp() {
         TestDatabaseCleaner.clean(jdbcTemplate);
-        restaurantSearchCacheService.clear();
     }
 
     @Test
-    @DisplayName("주변 식당 조회는 검색 응답만 캐시하고 DB에는 저장하지 않는다")
-    void findNearbyCachesResultsWithoutSavingToDatabase() {
+    @DisplayName("주변 식당 조회는 같은 요청이 반복되면 매번 Kakao를 호출한다")
+    void findNearbyCallsKakaoEveryTime() {
         // given
         RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
@@ -95,12 +83,89 @@ class RestaurantServiceTest {
         assertThat(firstResponses.get(0).providerPlaceId()).isEqualTo("nearby-1");
         assertThat(firstResponses.get(0).distanceMeters()).isEqualTo(0);
         assertThat(restaurantRepository.count()).isZero();
+        verify(kakaoLocalRestaurantClient, times(2)).searchNearby(35.1340317, 129.0999605, 2000, 10);
+    }
+
+    @Test
+    @DisplayName("주변 식당 조회는 요청 기준 거리로 다시 정렬한다")
+    void findNearbySortsResultsByRecalculatedDistance() {
+        // given
+        RestaurantEntity farRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "nearby-far",
+                "먼 식당",
+                "양식",
+                "부산",
+                35.1400,
+                129.1100
+        );
+        RestaurantEntity nearRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "nearby-near",
+                "가까운 식당",
+                "한식",
+                "부산",
+                35.1340317,
+                129.0999605
+        );
+        when(kakaoLocalRestaurantClient.searchNearby(35.1340317, 129.0999605, 2000, 10))
+                .thenReturn(List.of(farRestaurant, nearRestaurant));
+
+        // when
+        var responses = restaurantService.findNearby(35.1340317, 129.0999605, 2000, 10);
+
+        // then
+        assertThat(responses).hasSize(2);
+        assertThat(responses.get(0).providerPlaceId()).isEqualTo("nearby-near");
+        assertThat(responses.get(1).providerPlaceId()).isEqualTo("nearby-far");
+        assertThat(responses.get(0).distanceMeters()).isLessThan(responses.get(1).distanceMeters());
         verify(kakaoLocalRestaurantClient, times(1)).searchNearby(35.1340317, 129.0999605, 2000, 10);
     }
 
     @Test
-    @DisplayName("검색 결과도 동일 조건이면 캐시를 재사용한다")
-    void searchReusesCachedResults() {
+    @DisplayName("주변 식당 조회는 좌표가 달라지면 매번 Kakao를 호출한다")
+    void findNearbyCallsKakaoForDifferentCoordinates() {
+        // given
+        RestaurantEntity firstRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "nearby-first",
+                "가까운 식당",
+                "한식",
+                "부산",
+                35.1340317,
+                129.0999605
+        );
+        RestaurantEntity secondRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "nearby-second",
+                "다른 식당",
+                "양식",
+                "부산",
+                35.1340399,
+                129.0999699
+        );
+        when(kakaoLocalRestaurantClient.searchNearby(35.1340317, 129.0999605, 2000, 10))
+                .thenReturn(List.of(firstRestaurant));
+        when(kakaoLocalRestaurantClient.searchNearby(35.1340399, 129.0999699, 2000, 10))
+                .thenReturn(List.of(secondRestaurant));
+
+        // when
+        var firstResponses = restaurantService.findNearby(35.1340317, 129.0999605, 2000, 10);
+        var secondResponses = restaurantService.findNearby(35.1340399, 129.0999699, 2000, 10);
+
+        // then
+        assertThat(firstResponses).hasSize(1);
+        assertThat(secondResponses).hasSize(1);
+        assertThat(firstResponses.get(0).providerPlaceId()).isEqualTo("nearby-first");
+        assertThat(secondResponses.get(0).providerPlaceId()).isEqualTo("nearby-second");
+        assertThat(restaurantRepository.count()).isZero();
+        verify(kakaoLocalRestaurantClient, times(1)).searchNearby(35.1340317, 129.0999605, 2000, 10);
+        verify(kakaoLocalRestaurantClient, times(1)).searchNearby(35.1340399, 129.0999699, 2000, 10);
+    }
+
+    @Test
+    @DisplayName("검색 결과는 같은 요청이 반복되면 매번 Kakao를 호출한다")
+    void searchCallsKakaoEveryTime() {
         // given
         RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
@@ -132,7 +197,74 @@ class RestaurantServiceTest {
         assertThat(firstResponses).isEqualTo(secondResponses);
         assertThat(firstResponses.get(0).providerPlaceId()).isEqualTo("search-1");
         assertThat(restaurantRepository.count()).isZero();
-        verify(kakaoLocalRestaurantClient, times(1)).searchByKeyword("국밥", 35.1796, 129.0756, 10);
+        verify(kakaoLocalRestaurantClient, times(2)).searchByKeyword("국밥", 35.1796, 129.0756, 10);
+    }
+
+    @Test
+    @DisplayName("검색 결과는 서로 다른 좌표면 각각 Kakao를 호출한다")
+    void searchCallsKakaoForDifferentCoordinates() {
+        // given
+        RestaurantEntity firstRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "search-first",
+                "국밥집A",
+                "한식",
+                "부산",
+                35.1800,
+                129.0760
+        );
+        RestaurantEntity secondRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "search-second",
+                "국밥집B",
+                "한식",
+                "부산",
+                35.1801,
+                129.0761
+        );
+        when(kakaoLocalRestaurantClient.searchByKeyword("국밥", 35.17961, 129.07561, 10))
+                .thenReturn(List.of(firstRestaurant));
+        when(kakaoLocalRestaurantClient.searchByKeyword("국밥", 35.17964, 129.07564, 10))
+                .thenReturn(List.of(secondRestaurant));
+
+        // when
+        var firstResponses = restaurantService.search("국밥", 35.17961, 129.07561, 10);
+        var secondResponses = restaurantService.search("국밥", 35.17964, 129.07564, 10);
+
+        // then
+        assertThat(firstResponses).hasSize(1);
+        assertThat(secondResponses).hasSize(1);
+        assertThat(firstResponses.get(0).providerPlaceId()).isEqualTo("search-first");
+        assertThat(secondResponses.get(0).providerPlaceId()).isEqualTo("search-second");
+        assertThat(restaurantRepository.count()).isZero();
+        verify(kakaoLocalRestaurantClient, times(1)).searchByKeyword("국밥", 35.17961, 129.07561, 10);
+        verify(kakaoLocalRestaurantClient, times(1)).searchByKeyword("국밥", 35.17964, 129.07564, 10);
+    }
+
+    @Test
+    @DisplayName("검색은 좌표 없이도 Kakao 키워드 검색을 호출한다")
+    void searchCallsKakaoWithoutCoordinates() {
+        // given
+        RestaurantEntity restaurant = new RestaurantEntity(
+                "KAKAO",
+                "search-null",
+                "국밥집",
+                "한식",
+                "부산",
+                35.1796,
+                129.0756
+        );
+        when(kakaoLocalRestaurantClient.searchByKeyword("국밥", null, null, 10))
+                .thenReturn(List.of(restaurant));
+
+        // when
+        var responses = restaurantService.search("국밥", null, null, 10);
+
+        // then
+        assertThat(responses).hasSize(1);
+        assertThat(responses.get(0).providerPlaceId()).isEqualTo("search-null");
+        assertThat(responses.get(0).distanceMeters()).isNull();
+        verify(kakaoLocalRestaurantClient, times(1)).searchByKeyword("국밥", null, null, 10);
     }
 
     @Test

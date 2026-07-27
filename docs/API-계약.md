@@ -94,8 +94,7 @@
 요청 쿼리:
 
 - `query`
-- `latitude?`
-- `longitude?`
+- `latitude`, `longitude`는 둘 다 있거나 둘 다 없어야 한다.
 - `limit`
 
 응답 아이템 `RestaurantPreviewResponse`

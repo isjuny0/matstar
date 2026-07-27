@@ -3,9 +3,6 @@ package com.matstar.restaurant;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.restaurant.api.dto.RestaurantResolveRequest;
 import com.matstar.restaurant.entity.RestaurantEntity;
-import com.matstar.rating.repository.IdempotencyRecordRepository;
-import com.matstar.rating.repository.RatingRepository;
-import com.matstar.restaurant.service.RestaurantSearchCacheService;
 import com.matstar.restaurant.service.KakaoLocalRestaurantClient;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -45,15 +42,6 @@ class RestaurantControllerTest {
     private RestaurantRepository restaurantRepository;
 
     @Autowired
-    private RatingRepository ratingRepository;
-
-    @Autowired
-    private IdempotencyRecordRepository idempotencyRecordRepository;
-
-    @Autowired
-    private RestaurantSearchCacheService restaurantSearchCacheService;
-
-    @Autowired
     private ObjectMapper objectMapper;
 
     @Autowired
@@ -65,13 +53,12 @@ class RestaurantControllerTest {
     @BeforeEach
     void setUp() {
         TestDatabaseCleaner.clean(jdbcTemplate);
-        restaurantSearchCacheService.clear();
     }
 
     @Test
     @WithMockUser
-    @DisplayName("주변 식당은 거리순으로 반환된다")
-    void nearbyReturnsRestaurantsSortedByDistance() throws Exception {
+    @DisplayName("주변 식당은 재계산한 거리순으로 반환된다")
+    void nearbyReturnsRestaurantsSortedByRecalculatedDistance() throws Exception {
         // given
         RestaurantEntity firstRestaurant = new RestaurantEntity(
                 "KAKAO",
@@ -164,6 +151,23 @@ class RestaurantControllerTest {
 
     @Test
     @WithMockUser
+    @DisplayName("주변 식당 조회는 잘못된 반경을 거부한다")
+    void nearbyRejectsInvalidRadius() throws Exception {
+        // given
+
+        // when
+        mockMvc.perform(get("/api/restaurants/nearby")
+                        .param("latitude", "37.5665")
+                        .param("longitude", "126.9780")
+                        .param("radiusMeters", "0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @WithMockUser
     @DisplayName("검색은 공백 쿼리를 거부한다")
     void searchRejectsBlankQuery() throws Exception {
         // given
@@ -171,6 +175,22 @@ class RestaurantControllerTest {
         // when
         mockMvc.perform(get("/api/restaurants/search")
                         .param("query", "   ")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("검색은 좌표가 한쪽만 들어오면 거부한다")
+    void searchRejectsPartialCoordinates() throws Exception {
+        // given
+
+        // when
+        mockMvc.perform(get("/api/restaurants/search")
+                        .param("query", "국밥")
+                        .param("latitude", "35.1796")
                         .param("limit", "10"))
                 // then
                 .andExpect(status().isBadRequest())

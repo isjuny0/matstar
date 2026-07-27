@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -17,38 +18,26 @@ import java.util.List;
 public class RestaurantService {
 
     private final KakaoLocalRestaurantClient kakaoLocalRestaurantClient;
-    private final RestaurantSearchCacheService restaurantSearchCacheService;
     private final RestaurantPersistenceService restaurantPersistenceService;
 
     public List<RestaurantPreviewResponse> findNearby(double latitude, double longitude, int radiusMeters, int limit) {
         validatePositive(radiusMeters);
         validatePositive(limit);
-        return restaurantSearchCacheService.findNearby(
+        return toPreviewResponses(
+                kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit),
                 latitude,
-                longitude,
-                radiusMeters,
-                limit,
-                () -> toPreviewResponses(
-                        kakaoLocalRestaurantClient.searchNearby(latitude, longitude, radiusMeters, limit),
-                        latitude,
-                        longitude
-                )
+                longitude
         );
     }
 
     public List<RestaurantPreviewResponse> search(String query, Double latitude, Double longitude, int limit) {
         validateSearchQuery(query);
+        validateSearchCoordinates(latitude, longitude);
         validatePositive(limit);
-        return restaurantSearchCacheService.search(
-                query,
+        return toPreviewResponses(
+                kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit),
                 latitude,
-                longitude,
-                limit,
-                () -> toPreviewResponses(
-                        kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit),
-                        latitude,
-                        longitude
-                )
+                longitude
         );
     }
 
@@ -69,6 +58,7 @@ public class RestaurantService {
                         restaurant.getLongitude(),
                         distanceMeters(latitude, longitude, restaurant)
                 ))
+                .sorted(Comparator.comparing(RestaurantPreviewResponse::distanceMeters, Comparator.nullsLast(Long::compareTo)))
                 .toList();
     }
 
@@ -89,6 +79,12 @@ public class RestaurantService {
 
     private void validateSearchQuery(String query) {
         if (!StringUtils.hasText(query)) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+    }
+
+    private void validateSearchCoordinates(Double latitude, Double longitude) {
+        if ((latitude == null) != (longitude == null)) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
     }

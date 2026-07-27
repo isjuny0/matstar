@@ -91,6 +91,67 @@ class KakaoLocalRestaurantClientTest {
         assertThat(restaurants.get(0).getCategoryKey()).isEqualTo("한식");
     }
 
+    @Test
+    @DisplayName("주변 식당 검색은 음식점(FD6)만 반환한다")
+    void searchNearbyReturnsOnlyFoodRestaurants() throws IOException {
+        // given
+        AtomicReference<String> requestedQuery = new AtomicReference<>();
+        server = HttpServer.create(new InetSocketAddress(0), 0);
+        server.createContext("/v2/local/search/category.json", exchange -> {
+            requestedQuery.set(exchange.getRequestURI().getQuery());
+            respond(
+                    exchange,
+                    200,
+                    """
+                            {
+                              "documents": [
+                                {
+                                  "id": "food-2",
+                                  "place_name": "국밥집",
+                                  "category_group_code": "FD6",
+                                  "category_name": "음식점 > 한식",
+                                  "road_address_name": "부산 남구 용소로 34번길 17",
+                                  "address_name": "부산 남구 대연동 123-4",
+                                  "x": "129.0756",
+                                  "y": "35.1796"
+                                },
+                                {
+                                  "id": "store-1",
+                                  "place_name": "편의점",
+                                  "category_group_code": "CS2",
+                                  "category_name": "편의점",
+                                  "road_address_name": "부산 남구 대연동 999-1",
+                                  "address_name": "부산 남구 대연동 999-1",
+                                  "x": "129.0760",
+                                  "y": "35.1798"
+                                }
+                              ]
+                            }
+                            """
+            );
+        });
+        server.start();
+
+        KakaoLocalRestaurantClient client = new KakaoLocalRestaurantClient(objectMapper);
+        ReflectionTestUtils.setField(client, "restApiKey", "test-rest-api-key");
+        ReflectionTestUtils.setField(client, "baseUrl", "http://localhost:" + server.getAddress().getPort());
+
+        // when
+        List<RestaurantEntity> restaurants = client.searchNearby(35.1796, 129.0756, 200, 10);
+
+        // then
+        assertThat(requestedQuery.get()).contains("category_group_code=FD6");
+        assertThat(requestedQuery.get()).contains("radius=200");
+        assertThat(requestedQuery.get()).contains("size=10");
+        assertThat(requestedQuery.get()).contains("x=129.0756");
+        assertThat(requestedQuery.get()).contains("y=35.1796");
+        assertThat(restaurants).hasSize(1);
+        assertThat(restaurants.get(0).getProviderPlaceId()).isEqualTo("food-2");
+        assertThat(restaurants.get(0).getName()).isEqualTo("국밥집");
+        assertThat(restaurants.get(0).getCategory()).isEqualTo("한식");
+        assertThat(restaurants.get(0).getCategoryKey()).isEqualTo("한식");
+    }
+
     private static void respond(HttpExchange exchange, int statusCode, String body) throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
