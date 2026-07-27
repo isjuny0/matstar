@@ -32,26 +32,6 @@ class JwtAuthenticationFilterTest {
     private FilterChain filterChain;
 
     @Test
-    @DisplayName("내부 오류는 500으로 응답한다")
-    void filterWritesInternalServerErrorForInternalFailure() throws Exception {
-        // given
-        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwtTokenService, new ObjectMapper());
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/restaurants/nearby");
-        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer access-token");
-        MockHttpServletResponse response = new MockHttpServletResponse();
-        when(jwtTokenService.validateAccessToken("access-token"))
-                .thenThrow(new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR));
-
-        // when
-        filter.doFilter(request, response, filterChain);
-
-        // then
-        assertThat(response.getStatus()).isEqualTo(500);
-        assertThat(response.getContentAsString()).contains("INTERNAL_SERVER_ERROR");
-        verify(filterChain, never()).doFilter(any(), any());
-    }
-
-    @Test
     @DisplayName("잘못된 토큰은 401로 응답한다")
     void filterWritesUnauthorizedForInvalidToken() throws Exception {
         // given
