@@ -18,7 +18,8 @@ public class FriendRelationService {
 
     @Transactional
     public void deleteFriendRelation(Long profileId, Long friendProfileId) {
-        lockProfilePair(profileId, friendProfileId);
+        loadProfileForUpdate(profileId);
+        loadProfileForUpdateIfPresent(friendProfileId);
         followRepository.deleteByUserIdAndFriendUserId(profileId, friendProfileId);
         followRepository.deleteByUserIdAndFriendUserId(friendProfileId, profileId);
     }
@@ -28,12 +29,7 @@ public class FriendRelationService {
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
     }
 
-    private void lockProfilePair(Long firstProfileId, Long secondProfileId) {
-        Long lowerProfileId = Math.min(firstProfileId, secondProfileId);
-        Long higherProfileId = Math.max(firstProfileId, secondProfileId);
-        loadProfileForUpdate(lowerProfileId);
-        if (!lowerProfileId.equals(higherProfileId)) {
-            loadProfileForUpdate(higherProfileId);
-        }
+    private java.util.Optional<ProfileEntity> loadProfileForUpdateIfPresent(Long profileId) {
+        return profileRepository.findByIdForUpdate(profileId);
     }
 }
