@@ -5,8 +5,6 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -56,12 +54,7 @@ public class RestaurantSearchCacheService {
     }
 
     private Double normalizeCoordinate(Double coordinate) {
-        if (coordinate == null) {
-            return null;
-        }
-        return BigDecimal.valueOf(coordinate)
-                .setScale(3, RoundingMode.HALF_UP)
-                .doubleValue();
+        return coordinate;
     }
 
     private record CacheKey(
