@@ -23,8 +23,8 @@ public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRe
                     :idempotencyKey,
                     :requestHash,
                     NULL,
-                    :expiresAt,
-                    :createdAt
+                    CAST(:expiresAt AS TIMESTAMP WITH TIME ZONE),
+                    CAST(:createdAt AS TIMESTAMP WITH TIME ZONE)
                 )
             ) AS source (user_id, idempotency_key, request_hash, response_body, expires_at, created_at)
             ON target.user_id = source.user_id
