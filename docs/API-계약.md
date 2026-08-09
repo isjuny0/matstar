@@ -23,9 +23,11 @@
 
 로그인 요청 본문:
 
-- `provider`: `KAKAO` 또는 `APPLE`
+- `provider`: `KAKAO`
 - `externalToken`: 외부 로그인 토큰
-- `nickname`은 받지 않는다. 소셜 제공 닉네임을 그대로 사용한다.
+- `nickname`은 받지 않는다. 카카오 제공 닉네임을 그대로 사용한다.
+
+Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한다.
 
 응답:
 

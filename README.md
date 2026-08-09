@@ -21,7 +21,6 @@
 
 ### 인증
 - 카카오 로그인
-- Sign in with Apple
 - 자체 JWT access token / refresh token 발급
 - 계정 정지 시 로그인 및 토큰 사용 차단
 
@@ -86,8 +85,7 @@
 | --- | --- |
 | 백엔드 | Spring Boot, Java 17 |
 | DB | PostgreSQL, PostGIS |
-| 캐시 | Caffeine |
-| 인증 | Kakao Login, Sign in with Apple, JWT |
+| 인증 | Kakao Login, JWT |
 | 메일 | Spring Mail |
 | 테스트 | JUnit 5, Spring Boot Test |
 | 배포 단위 | 모듈형 모놀리스 |
@@ -113,6 +111,7 @@
 - [x] 평점 등록 / 조회 / 지도 노출
 - [x] 친구 / 차단 / 신고 / 탈퇴 흐름
 - [x] 테스트 정리 및 CI 통과 기준 정비
+- [ ] Apple Developer 가입 후 Sign in with Apple 구현
 - [ ] iOS 클라이언트와의 최종 계약 동기화
 - [ ] 베타 운영용 점검 항목 정리
 
