@@ -173,6 +173,8 @@
 - `restaurantId`
 - `restaurantName`
 - `restaurantCategory`
+- `latitude`
+- `longitude`
 - `myRating`
 - `friendRatings`
 

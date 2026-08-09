@@ -52,6 +52,8 @@ public class RatingQueryService {
                 restaurant.getId(),
                 restaurant.getName(),
                 restaurant.getCategory(),
+                restaurant.getLatitude(),
+                restaurant.getLongitude(),
                 myRating,
                 friendRatings
         );
