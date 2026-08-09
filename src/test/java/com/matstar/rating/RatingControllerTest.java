@@ -646,6 +646,8 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.content.restaurantId").value(restaurant.getId().intValue()))
                 .andExpect(jsonPath("$.content.restaurantName").value(restaurant.getName()))
                 .andExpect(jsonPath("$.content.restaurantCategory").value(restaurant.getCategory()))
+                .andExpect(jsonPath("$.content.latitude").value(restaurant.getLatitude()))
+                .andExpect(jsonPath("$.content.longitude").value(restaurant.getLongitude()))
                 .andExpect(jsonPath("$.content.myRating.profileId").value(owner.profileId().intValue()))
                 .andExpect(jsonPath("$.content.myRating.nickname").value(owner.nickname()))
                 .andExpect(jsonPath("$.content.myRating.restaurantName").value(restaurant.getName()))
@@ -691,6 +693,8 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.content.restaurantId").value(restaurant.getId().intValue()))
                 .andExpect(jsonPath("$.content.restaurantName").value(restaurant.getName()))
                 .andExpect(jsonPath("$.content.restaurantCategory").value(restaurant.getCategory()))
+                .andExpect(jsonPath("$.content.latitude").value(restaurant.getLatitude()))
+                .andExpect(jsonPath("$.content.longitude").value(restaurant.getLongitude()))
                 .andExpect(jsonPath("$.content.friendRatings.length()").value(1))
                 .andExpect(jsonPath("$.content.friendRatings[0].profileId").value(friend.profileId().intValue()))
                 .andExpect(jsonPath("$.content.friendRatings[0].nickname").value(friend.nickname()));
