@@ -2,7 +2,6 @@ package com.matstar.restaurant;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.matstar.auth.identity.repository.AuthIdentityRepository;
 import com.matstar.auth.login.domain.AuthProvider;
 import com.matstar.auth.login.dto.SocialLoginRequest;
 import com.matstar.restaurant.entity.RestaurantEntity;
@@ -44,9 +43,6 @@ class RestaurantSaveControllerTest {
 
     @Autowired
     private RestaurantSaveRepository restaurantSaveRepository;
-
-    @Autowired
-    private AuthIdentityRepository authIdentityRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;

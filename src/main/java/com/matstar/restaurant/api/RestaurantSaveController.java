@@ -48,7 +48,7 @@ public class RestaurantSaveController {
     @GetMapping
     public ResponseDto<RestaurantSavePageResponse> getSavedRestaurants(
             @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
-            @RequestParam(required = false) Long cursor,
+            @Positive @RequestParam(required = false) Long cursor,
             @Positive @RequestParam(defaultValue = "30") int limit
     ) {
         return ResponseDto.ofSuccess(
