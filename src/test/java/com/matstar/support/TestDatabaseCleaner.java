@@ -11,6 +11,7 @@ public final class TestDatabaseCleaner {
         jdbcTemplate.execute("delete from blocks");
         jdbcTemplate.execute("delete from reports");
         jdbcTemplate.execute("delete from ratings");
+        jdbcTemplate.execute("delete from restaurant_saves");
         jdbcTemplate.execute("delete from follows");
         jdbcTemplate.execute("delete from invite_links");
         jdbcTemplate.execute("delete from refresh_tokens");
