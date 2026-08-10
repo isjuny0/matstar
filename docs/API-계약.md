@@ -144,6 +144,44 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 - `longitude`
 - `distanceMeters`
 
+### `PUT /api/restaurant-saves/{restaurantId}`
+
+가고 싶은 식당을 저장한다.
+
+- 이미 저장한 식당이면 성공으로 응답한다.
+- `restaurantId`는 `resolve`로 저장된 내부 식당 ID여야 한다.
+
+### `DELETE /api/restaurant-saves/{restaurantId}`
+
+가고 싶은 식당 저장을 해제한다.
+
+- 저장 기록이 없어도 성공으로 응답한다.
+
+### `GET /api/restaurant-saves`
+
+인증된 사용자가 저장한 식당을 최신순으로 조회한다.
+
+요청 쿼리:
+
+- `cursor?`: 이전 페이지 마지막 저장 ID
+- `limit?`: 기본 30, 상한 50
+
+응답 `RestaurantSavePageResponse`:
+
+- `items`
+- `nextCursor`
+- `hasNext`
+
+응답 아이템 `RestaurantSaveResponse`:
+
+- `restaurantId`
+- `name`
+- `category`
+- `address`
+- `latitude`
+- `longitude`
+- `savedAt`
+
 ## 4. 평점
 
 ### `GET /api/ratings/me`

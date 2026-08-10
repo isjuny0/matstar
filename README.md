@@ -27,7 +27,8 @@
 ### 식당
 - 현재 위치 기반 주변 식당 조회
 - 식당 키워드 검색
-- 카카오 로컬 API 기반 식당 저장 및 갱신
+- 카카오 로컬 API 기반 선택 식당 저장 및 갱신
+- 가고 싶은 식당 저장 / 해제 및 최신순 목록 조회
 
 ### 평점
 - 별점 1~5점, 0.5점 단위 등록
@@ -70,7 +71,7 @@
 | --- | --- |
 | 인증 | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout` |
 | 내 계정 | `DELETE /api/me` |
-| 식당 | `GET /api/restaurants/nearby`, `GET /api/restaurants/search`, `GET /api/locations/search` |
+| 식당 | `GET /api/restaurants/nearby`, `GET /api/restaurants/search`, `GET /api/locations/search`, `PUT /api/restaurant-saves/:restaurantId` |
 | 평점 | `POST /api/ratings`, `PATCH /api/ratings/:id`, `DELETE /api/ratings/:id`, `GET /api/ratings/me` |
 | 식당별 평점 | `GET /api/ratings/restaurants/:restaurantId` |
 | 지도 평점 | `GET /api/map/ratings` |
