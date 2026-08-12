@@ -32,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -94,6 +95,86 @@ class InviteControllerTest {
         assertThat(content.path("token").asText()).isNotBlank();
         assertThat(inviteLinkRepository.count()).isEqualTo(1);
         assertThat(profileRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("현재 활성 초대 링크를 조회한다")
+    void getCurrentInviteLinkReturnsActiveInviteLink() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-current-owner");
+        String token = createInviteToken(inviter.accessToken());
+
+        // when
+        mockMvc.perform(get("/api/invites/current")
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.token").value(token))
+                .andExpect(jsonPath("$.content.maxUses").value(10))
+                .andExpect(jsonPath("$.content.useCount").value(0));
+    }
+
+    @Test
+    @DisplayName("활성 초대 링크가 없으면 null을 반환한다")
+    void getCurrentInviteLinkReturnsNullWhenNoActiveInviteLinkExists() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-current-empty");
+
+        // when
+        mockMvc.perform(get("/api/invites/current")
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content").isEmpty());
+    }
+
+    @Test
+    @DisplayName("활성 초대 링크가 있으면 생성 요청은 기존 링크를 반환한다")
+    void createInviteLinkReturnsExistingActiveInviteLink() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-current-reuse");
+        String firstToken = createInviteToken(inviter.accessToken());
+
+        // when
+        String secondToken = createInviteToken(inviter.accessToken());
+
+        // then
+        assertThat(secondToken).isEqualTo(firstToken);
+        assertThat(inviteLinkRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("만료, 철회, 사용 소진 초대 링크는 현재 링크 조회에서 제외한다")
+    void getCurrentInviteLinkExcludesInactiveInviteLinks() throws Exception {
+        // given
+        AuthSession inviter = loginAndGetSession("invite-current-inactive");
+        String expiredToken = createInviteToken(inviter.accessToken());
+        jdbcTemplate.update(
+                "update invite_links set expires_at = ? where token = ?",
+                Timestamp.from(Instant.now().minusSeconds(1)),
+                expiredToken
+        );
+
+        // when
+        assertCurrentInviteLinkIsEmpty(inviter.accessToken());
+
+        String revokedToken = createInviteToken(inviter.accessToken());
+        mockMvc.perform(delete("/api/invites/{token}", revokedToken)
+                        .header("Authorization", "Bearer " + inviter.accessToken()))
+                .andExpect(status().isOk());
+
+        assertCurrentInviteLinkIsEmpty(inviter.accessToken());
+
+        String exhaustedToken = createInviteToken(inviter.accessToken());
+        jdbcTemplate.update(
+                "update invite_links set use_count = max_uses where token = ?",
+                exhaustedToken
+        );
+
+        // then
+        assertCurrentInviteLinkIsEmpty(inviter.accessToken());
     }
 
     @Test
@@ -471,6 +552,14 @@ class InviteControllerTest {
                 .path("content")
                 .path("token")
                 .asText();
+    }
+
+    private void assertCurrentInviteLinkIsEmpty(String accessToken) throws Exception {
+        mockMvc.perform(get("/api/invites/current")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content").isEmpty());
     }
 
     private AuthSession loginAndGetSession(String externalToken) throws Exception {
