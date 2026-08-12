@@ -69,6 +69,34 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     );
 
     @Query("""
+            select rating
+            from RatingEntity rating
+            join fetch rating.profile
+            join fetch rating.restaurant
+            where rating.profile.status = :activeStatus
+              and exists (
+                select 1
+                from FollowEntity follow
+                where follow.userId = :profileId
+                  and follow.friendUserId = rating.profile.id
+              )
+              and not exists (
+                select 1
+                from BlockEntity block
+                where (block.blockerId = :profileId and block.blockedId = rating.profile.id)
+                   or (block.blockerId = rating.profile.id and block.blockedId = :profileId)
+              )
+              and (:cursor is null or rating.id < :cursor)
+            order by rating.id desc
+            """)
+    List<RatingEntity> findVisibleFriendRatingsBeforeCursorOrderByIdDesc(
+            @Param("profileId") Long profileId,
+            @Param("cursor") Long cursor,
+            @Param("activeStatus") ProfileStatus activeStatus,
+            Pageable pageable
+    );
+
+    @Query("""
             select
                 rating.restaurant.id as restaurantId,
                 rating.restaurant.name as name,

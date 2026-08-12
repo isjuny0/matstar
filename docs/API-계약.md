@@ -296,7 +296,36 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 - 핀 선택 후 필요한 식당 상세 데이터는 다른 API에서 가져온다.
 - 길찾기와 카카오맵 열기는 iOS 클라이언트가 직접 처리한다.
 
-## 6. 친구
+## 6. 친구 활동 피드
+
+### `GET /api/feed/friends`
+
+인증된 사용자가 연결된 친구의 식당 평점을 최신순으로 조회한다.
+
+- 차단 관계와 정지된 프로필의 평점은 제외한다.
+- 평점 자체를 조회하므로 수정된 점수와 리뷰가 즉시 반영되고, 삭제된 평점은 보이지 않는다.
+
+요청 쿼리:
+
+- `cursor?`: 이전 페이지 마지막 평점 ID
+- `limit?`: 기본 30, 상한 50
+
+응답 `FriendRatingFeedPageResponse`:
+
+- `items`
+- `nextCursor`
+- `hasNext`
+
+응답 아이템 `FriendRatingFeedResponse`:
+
+- `ratingId`
+- `actor`: `id`, `nickname`, `avatarUrl`
+- `restaurant`: `id`, `name`, `category`, `latitude`, `longitude`
+- `score`
+- `review`
+- `createdAt`
+
+## 7. 친구
 
 ### `GET /api/follows`
 
@@ -358,7 +387,7 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 사용자 차단을 해제한다.
 
-## 7. 신고
+## 8. 신고
 
 ### `POST /api/reports`
 
@@ -372,7 +401,7 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 신고는 저장 후 운영자가 검토한다.
 
-## 8. 운영자
+## 9. 운영자
 
 ### `PATCH /api/admin/profiles/{profileId}/suspend`
 
