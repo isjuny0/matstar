@@ -37,6 +37,17 @@ CREATE TABLE restaurants (
 
 CREATE INDEX idx_restaurants_location ON restaurants (latitude, longitude);
 
+CREATE TABLE restaurant_saves (
+    id BIGSERIAL PRIMARY KEY,
+    profile_id BIGINT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    restaurant_id BIGINT NOT NULL REFERENCES restaurants(id),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_restaurant_saves_profile_restaurant UNIQUE (profile_id, restaurant_id)
+);
+
+CREATE INDEX idx_restaurant_saves_profile_id_id_desc
+    ON restaurant_saves (profile_id, id DESC);
+
 CREATE TABLE ratings (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES profiles(id),
