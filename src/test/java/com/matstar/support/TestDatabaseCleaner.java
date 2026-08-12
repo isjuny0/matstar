@@ -10,6 +10,7 @@ public final class TestDatabaseCleaner {
     public static void clean(JdbcTemplate jdbcTemplate) {
         jdbcTemplate.execute("delete from blocks");
         jdbcTemplate.execute("delete from reports");
+        jdbcTemplate.execute("delete from friend_activities");
         jdbcTemplate.execute("delete from ratings");
         jdbcTemplate.execute("delete from restaurant_saves");
         jdbcTemplate.execute("delete from follows");

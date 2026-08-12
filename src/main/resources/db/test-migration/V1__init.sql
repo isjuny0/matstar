@@ -65,6 +65,18 @@ CREATE TABLE ratings (
 CREATE INDEX idx_ratings_user_id ON ratings (user_id);
 CREATE INDEX idx_ratings_restaurant_id ON ratings (restaurant_id);
 
+CREATE TABLE friend_activities (
+    id BIGSERIAL PRIMARY KEY,
+    actor_profile_id BIGINT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    type VARCHAR(30) NOT NULL,
+    rating_id BIGINT REFERENCES ratings(id) ON DELETE CASCADE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_friend_activities_rating UNIQUE (rating_id)
+);
+
+CREATE INDEX idx_friend_activities_actor_profile_id_id_desc
+    ON friend_activities (actor_profile_id, id DESC);
+
 CREATE TABLE follows (
     follower_id BIGINT NOT NULL REFERENCES profiles(id),
     following_id BIGINT NOT NULL REFERENCES profiles(id),
