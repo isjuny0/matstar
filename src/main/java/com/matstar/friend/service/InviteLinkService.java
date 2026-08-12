@@ -2,6 +2,7 @@ package com.matstar.friend.service;
 
 import com.matstar.auth.profile.entity.ProfileEntity;
 import com.matstar.auth.profile.repository.ProfileRepository;
+import com.matstar.feed.service.FriendActivityService;
 import com.matstar.friend.api.dto.InviteLinkResponse;
 import com.matstar.friend.entity.FollowEntity;
 import com.matstar.friend.entity.InviteLinkEntity;
@@ -31,6 +32,7 @@ public class InviteLinkService {
     private final InviteLinkRepository inviteLinkRepository;
     private final FollowRepository followRepository;
     private final BlockRepository blockRepository;
+    private final FriendActivityService friendActivityService;
 
     @Transactional
     public InviteLinkResponse createInviteLink(Long inviterProfileId) {
@@ -68,6 +70,7 @@ public class InviteLinkService {
 
         try {
             createBidirectionalFriendRelation(inviterProfileId, accepterProfileId, inviteLink);
+            friendActivityService.recordFriendConnected(accepterProfile);
         } catch (DataIntegrityViolationException ex) {
             if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
                 return;
