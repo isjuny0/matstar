@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,6 +31,16 @@ public class InviteController {
         return ResponseDto.ofSuccess(
                 SuccessMessage.CREATE_SUCCESS,
                 inviteLinkService.createInviteLink(profilePrincipal.profileId())
+        );
+    }
+
+    @GetMapping("/current")
+    public ResponseDto<InviteLinkResponse> getCurrentInviteLink(
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal
+    ) {
+        return ResponseDto.ofSuccess(
+                SuccessMessage.OPERATION_SUCCESS,
+                inviteLinkService.getCurrentInviteLink(profilePrincipal.profileId())
         );
     }
 
