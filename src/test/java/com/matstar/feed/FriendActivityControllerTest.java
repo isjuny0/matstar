@@ -6,8 +6,6 @@ import com.matstar.auth.login.domain.AuthProvider;
 import com.matstar.auth.login.dto.SocialLoginRequest;
 import com.matstar.auth.profile.entity.ProfileEntity;
 import com.matstar.auth.profile.repository.ProfileRepository;
-import com.matstar.feed.entity.FriendActivityEntity;
-import com.matstar.feed.repository.FriendActivityRepository;
 import com.matstar.friend.entity.BlockEntity;
 import com.matstar.friend.entity.FollowEntity;
 import com.matstar.friend.repository.BlockRepository;
@@ -26,7 +24,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@DisplayName("친구 활동 피드 컨트롤러")
+@DisplayName("친구 평점 피드 컨트롤러")
 class FriendActivityControllerTest {
 
     @Autowired
@@ -59,25 +56,24 @@ class FriendActivityControllerTest {
     @Autowired
     private BlockRepository blockRepository;
 
-    @Autowired
-    private FriendActivityRepository friendActivityRepository;
-
     @BeforeEach
     void setUp() {
         TestDatabaseCleaner.clean(jdbcTemplate);
     }
 
     @Test
-    @DisplayName("친구 활동은 평점과 친구 연결을 최신순 커서 페이지로 조회한다")
-    void getFriendActivitiesReturnsRatingAndConnectionActivitiesWithCursor() throws Exception {
+    @DisplayName("친구가 남긴 식당 평점은 최신순 커서 페이지로 조회한다")
+    void getFriendRatingsReturnsLatestFirstWithCursor() throws Exception {
         // given
         AuthSession viewer = loginAndGetSession("feed-viewer");
         AuthSession friend = loginAndGetSession("feed-friend");
         connectFriends(viewer, friend);
         RestaurantEntity firstRestaurant = saveRestaurant("feed-restaurant-1", "첫 번째 활동 식당");
         RestaurantEntity secondRestaurant = saveRestaurant("feed-restaurant-2", "두 번째 활동 식당");
+        RestaurantEntity thirdRestaurant = saveRestaurant("feed-restaurant-3", "세 번째 활동 식당");
         postRating(friend.accessToken(), "feed-rating-key-1", firstRestaurant.getId(), "첫 번째 평점");
         postRating(friend.accessToken(), "feed-rating-key-2", secondRestaurant.getId(), "두 번째 평점");
+        postRating(friend.accessToken(), "feed-rating-key-3", thirdRestaurant.getId(), "세 번째 평점");
 
         // when
         String firstPageBody = mockMvc.perform(get("/api/feed/friends")
@@ -87,12 +83,11 @@ class FriendActivityControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.items.length()").value(2))
-                .andExpect(jsonPath("$.content.items[0].type").value("RATING_CREATED"))
                 .andExpect(jsonPath("$.content.items[0].actor.id").value(friend.profileId().intValue()))
-                .andExpect(jsonPath("$.content.items[0].restaurant.id").value(secondRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.items[0].restaurant.id").value(thirdRestaurant.getId().intValue()))
                 .andExpect(jsonPath("$.content.items[0].score").value(4.5))
-                .andExpect(jsonPath("$.content.items[0].review").value("두 번째 평점"))
-                .andExpect(jsonPath("$.content.items[1].type").value("RATING_CREATED"))
+                .andExpect(jsonPath("$.content.items[0].review").value("세 번째 평점"))
+                .andExpect(jsonPath("$.content.items[1].restaurant.id").value(secondRestaurant.getId().intValue()))
                 .andExpect(jsonPath("$.content.hasNext").value(true))
                 .andReturn()
                 .getResponse()
@@ -106,20 +101,14 @@ class FriendActivityControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.items.length()").value(1))
-                .andExpect(jsonPath("$.content.items[0].type").value("FRIEND_CONNECTED"))
-                .andExpect(jsonPath("$.content.items[0].actor.id").value(friend.profileId().intValue()))
-                .andExpect(jsonPath("$.content.items[0].restaurant").isEmpty())
-                .andExpect(jsonPath("$.content.items[0].score").isEmpty())
-                .andExpect(jsonPath("$.content.items[0].review").isEmpty())
+                .andExpect(jsonPath("$.content.items[0].restaurant.id").value(firstRestaurant.getId().intValue()))
                 .andExpect(jsonPath("$.content.hasNext").value(false))
                 .andExpect(jsonPath("$.content.nextCursor").isEmpty());
-
-        assertThat(friendActivityRepository.count()).isEqualTo(3);
     }
 
     @Test
-    @DisplayName("친구 활동은 차단되거나 정지된 프로필을 제외한다")
-    void getFriendActivitiesExcludesBlockedAndSuspendedProfiles() throws Exception {
+    @DisplayName("친구 평점 피드는 차단되거나 정지된 프로필을 제외한다")
+    void getFriendRatingsExcludesBlockedAndSuspendedProfiles() throws Exception {
         // given
         AuthSession viewer = loginAndGetSession("feed-filter-viewer");
         AuthSession visibleFriend = loginAndGetSession("feed-filter-visible");
@@ -128,9 +117,12 @@ class FriendActivityControllerTest {
         createFollow(viewer.profileId(), visibleFriend.profileId());
         createFollow(viewer.profileId(), blockedFriend.profileId());
         createFollow(viewer.profileId(), suspendedFriend.profileId());
-        friendActivityRepository.save(FriendActivityEntity.friendConnected(loadProfile(visibleFriend.profileId())));
-        friendActivityRepository.save(FriendActivityEntity.friendConnected(loadProfile(blockedFriend.profileId())));
-        friendActivityRepository.save(FriendActivityEntity.friendConnected(loadProfile(suspendedFriend.profileId())));
+        RestaurantEntity visibleRestaurant = saveRestaurant("feed-filter-restaurant-1", "노출 식당");
+        RestaurantEntity blockedRestaurant = saveRestaurant("feed-filter-restaurant-2", "차단 식당");
+        RestaurantEntity suspendedRestaurant = saveRestaurant("feed-filter-restaurant-3", "정지 식당");
+        postRating(visibleFriend.accessToken(), "feed-filter-key-1", visibleRestaurant.getId(), "노출 평점");
+        postRating(blockedFriend.accessToken(), "feed-filter-key-2", blockedRestaurant.getId(), "차단 평점");
+        postRating(suspendedFriend.accessToken(), "feed-filter-key-3", suspendedRestaurant.getId(), "정지 평점");
         blockRepository.save(new BlockEntity(viewer.profileId(), blockedFriend.profileId()));
 
         ProfileEntity suspendedProfile = loadProfile(suspendedFriend.profileId());
@@ -143,7 +135,8 @@ class FriendActivityControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.items.length()").value(1))
-                .andExpect(jsonPath("$.content.items[0].actor.id").value(visibleFriend.profileId().intValue()));
+                .andExpect(jsonPath("$.content.items[0].actor.id").value(visibleFriend.profileId().intValue()))
+                .andExpect(jsonPath("$.content.items[0].restaurant.id").value(visibleRestaurant.getId().intValue()));
     }
 
     private void connectFriends(AuthSession inviter, AuthSession accepter) throws Exception {

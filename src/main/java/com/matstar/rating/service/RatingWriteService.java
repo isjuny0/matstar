@@ -1,7 +1,6 @@
 package com.matstar.rating.service;
 
 import com.matstar.auth.profile.entity.ProfileEntity;
-import com.matstar.feed.service.FriendActivityService;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.api.dto.RatingCreateRequest;
@@ -35,7 +34,6 @@ public class RatingWriteService {
     private final RatingRepository ratingRepository;
     private final RatingIdempotencyService ratingIdempotencyService;
     private final RatingResponseMapper ratingResponseMapper;
-    private final FriendActivityService friendActivityService;
 
     @Transactional
     public RatingResponse createRating(Long profileId, String idempotencyKey, RatingCreateRequest request) {
@@ -57,9 +55,7 @@ public class RatingWriteService {
             throw new ApiException(GlobalErrorCode.DUPLICATE_RATING);
         }
 
-        RatingEntity rating = createAndSaveRating(targets.profile(), targets.restaurant(), request.score(), normalizedReview, now);
-        friendActivityService.recordRatingCreated(rating);
-        RatingResponse response = ratingResponseMapper.toRatingResponse(rating);
+        RatingResponse response = createAndSaveRating(targets.profile(), targets.restaurant(), request.score(), normalizedReview, now);
         claimedRecord.complete(ratingIdempotencyService.serializeResponse(response));
         return response;
     }
@@ -159,7 +155,7 @@ public class RatingWriteService {
         return rating;
     }
 
-    private RatingEntity createAndSaveRating(
+    private RatingResponse createAndSaveRating(
             ProfileEntity profile,
             RestaurantEntity restaurant,
             BigDecimal score,
@@ -173,7 +169,7 @@ public class RatingWriteService {
         } catch (DataIntegrityViolationException ex) {
             throw new ApiException(GlobalErrorCode.DUPLICATE_RATING);
         }
-        return savedRating;
+        return ratingResponseMapper.toRatingResponse(savedRating);
     }
 
     private record RatingTargets(ProfileEntity profile, RestaurantEntity restaurant) {

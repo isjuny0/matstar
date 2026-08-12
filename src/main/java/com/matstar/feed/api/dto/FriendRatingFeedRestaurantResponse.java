@@ -1,6 +1,6 @@
 package com.matstar.feed.api.dto;
 
-public record FriendActivityRestaurantResponse(
+public record FriendRatingFeedRestaurantResponse(
         Long id,
         String name,
         String category,

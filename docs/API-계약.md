@@ -300,31 +300,29 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 ### `GET /api/feed/friends`
 
-인증된 사용자가 연결된 친구의 최근 활동을 최신순으로 조회한다.
+인증된 사용자가 연결된 친구의 식당 평점을 최신순으로 조회한다.
 
-- 본인 활동, 차단 관계, 정지된 프로필의 활동은 제외한다.
-- 평점 생성과 초대 링크 수락만 활동으로 기록한다.
-- 평점을 삭제하면 연결된 평점 활동도 함께 삭제된다.
+- 차단 관계와 정지된 프로필의 평점은 제외한다.
+- 평점 자체를 조회하므로 수정된 점수와 리뷰가 즉시 반영되고, 삭제된 평점은 보이지 않는다.
 
 요청 쿼리:
 
-- `cursor?`: 이전 페이지 마지막 활동 ID
+- `cursor?`: 이전 페이지 마지막 평점 ID
 - `limit?`: 기본 30, 상한 50
 
-응답 `FriendActivityPageResponse`:
+응답 `FriendRatingFeedPageResponse`:
 
 - `items`
 - `nextCursor`
 - `hasNext`
 
-응답 아이템 `FriendActivityResponse`:
+응답 아이템 `FriendRatingFeedResponse`:
 
-- `activityId`
-- `type`: `RATING_CREATED`, `FRIEND_CONNECTED`
+- `ratingId`
 - `actor`: `id`, `nickname`, `avatarUrl`
-- `restaurant`: 평점 활동일 때만 `id`, `name`, `category`, `latitude`, `longitude`
-- `score`: 평점 활동일 때만 제공
-- `review`: 평점 활동일 때만 제공
+- `restaurant`: `id`, `name`, `category`, `latitude`, `longitude`
+- `score`
+- `review`
 - `createdAt`
 
 ## 7. 친구

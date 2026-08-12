@@ -1,8 +1,8 @@
 package com.matstar.feed.api;
 
 import com.matstar.auth.profile.principal.ProfilePrincipal;
-import com.matstar.feed.api.dto.FriendActivityPageResponse;
-import com.matstar.feed.service.FriendActivityQueryService;
+import com.matstar.feed.api.dto.FriendRatingFeedPageResponse;
+import com.matstar.feed.service.FriendRatingFeedQueryService;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import jakarta.validation.constraints.Positive;
@@ -22,17 +22,17 @@ public class FriendActivityController {
 
     private static final int MAX_LIMIT = 50;
 
-    private final FriendActivityQueryService friendActivityQueryService;
+    private final FriendRatingFeedQueryService friendRatingFeedQueryService;
 
     @GetMapping
-    public ResponseDto<FriendActivityPageResponse> getFriendActivities(
+    public ResponseDto<FriendRatingFeedPageResponse> getFriendActivities(
             @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @Positive @RequestParam(required = false) Long cursor,
             @Positive @RequestParam(defaultValue = "30") int limit
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                friendActivityQueryService.getFriendActivities(
+                friendRatingFeedQueryService.getFriendRatings(
                         profilePrincipal.profileId(),
                         cursor,
                         Math.min(limit, MAX_LIMIT)
