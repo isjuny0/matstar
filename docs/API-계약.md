@@ -347,7 +347,10 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 ### `POST /api/invites`
 
-초대 링크를 생성한다.
+현재 활성 초대 링크를 생성하거나 조회한다.
+
+- 활성 링크가 있으면 새 링크를 만들지 않고 기존 링크를 반환한다.
+- 활성 링크는 철회되지 않았고, 만료되지 않았으며, 사용 횟수가 소진되지 않은 링크다.
 
 응답 `InviteLinkResponse`:
 
@@ -355,6 +358,13 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 - `expiresAt`
 - `maxUses`
 - `useCount`
+
+### `GET /api/invites/current`
+
+현재 사용자의 활성 초대 링크를 조회한다.
+
+- 활성 링크가 없으면 `200 OK`와 `content: null`을 반환한다.
+- 만료, 철회, 사용 횟수 소진 링크는 조회 결과에서 제외한다.
 
 ### `POST /api/invites/{token}/accept`
 

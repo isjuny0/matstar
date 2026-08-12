@@ -11,6 +11,7 @@ import com.matstar.friend.repository.InviteLinkRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,9 +35,14 @@ public class InviteLinkService {
 
     @Transactional
     public InviteLinkResponse createInviteLink(Long inviterProfileId) {
-        loadProfile(inviterProfileId);
+        loadProfileForUpdate(inviterProfileId);
 
         Instant now = Instant.now();
+        InviteLinkEntity activeInviteLink = findActiveInviteLink(inviterProfileId, now);
+        if (activeInviteLink != null) {
+            return toResponse(activeInviteLink);
+        }
+
         InviteLinkEntity inviteLink = new InviteLinkEntity(
                 inviterProfileId,
                 generateUniqueToken(),
@@ -44,12 +50,14 @@ public class InviteLinkService {
                 INVITE_LINK_MAX_USES
         );
         InviteLinkEntity savedInviteLink = inviteLinkRepository.save(inviteLink);
-        return new InviteLinkResponse(
-                savedInviteLink.getToken(),
-                savedInviteLink.getExpiresAt(),
-                savedInviteLink.getMaxUses(),
-                savedInviteLink.getUseCount()
-        );
+        return toResponse(savedInviteLink);
+    }
+
+    @Transactional(readOnly = true)
+    public InviteLinkResponse getCurrentInviteLink(Long inviterProfileId) {
+        loadProfile(inviterProfileId);
+        InviteLinkEntity activeInviteLink = findActiveInviteLink(inviterProfileId, Instant.now());
+        return activeInviteLink == null ? null : toResponse(activeInviteLink);
     }
 
     @Transactional
@@ -97,6 +105,22 @@ public class InviteLinkService {
     private InviteLinkEntity loadInviteLink(String token) {
         return inviteLinkRepository.findByTokenForUpdate(token)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+    }
+
+    private InviteLinkEntity findActiveInviteLink(Long inviterProfileId, Instant now) {
+        return inviteLinkRepository.findActiveByInviterId(inviterProfileId, now, PageRequest.of(0, 1))
+                .stream()
+                .findFirst()
+                .orElse(null);
+    }
+
+    private InviteLinkResponse toResponse(InviteLinkEntity inviteLink) {
+        return new InviteLinkResponse(
+                inviteLink.getToken(),
+                inviteLink.getExpiresAt(),
+                inviteLink.getMaxUses(),
+                inviteLink.getUseCount()
+        );
     }
 
     private Long validateAcceptableInvitation(ProfileEntity accepterProfile, InviteLinkEntity inviteLink) {

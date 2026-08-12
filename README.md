@@ -76,7 +76,7 @@
 | 평점 | `POST /api/ratings`, `PATCH /api/ratings/:id`, `DELETE /api/ratings/:id`, `GET /api/ratings/me` |
 | 식당별 평점 | `GET /api/ratings/restaurants/:restaurantId` |
 | 지도 평점 | `GET /api/map/ratings` |
-| 친구 | `GET /api/feed/friends`, `POST /api/invites`, `POST /api/invites/:token/accept`, `DELETE /api/follows/:userId` |
+| 친구 | `GET /api/feed/friends`, `POST /api/invites`, `GET /api/invites/current`, `POST /api/invites/:token/accept`, `DELETE /api/follows/:userId` |
 | 차단 | `POST /api/blocks/:userId`, `DELETE /api/blocks/:userId`, `GET /api/blocks` |
 | 신고 | `POST /api/reports` |
 | 운영자 | `PATCH /api/admin/profiles/:profileId/suspend`, `PATCH /api/admin/profiles/:profileId/activate` |
