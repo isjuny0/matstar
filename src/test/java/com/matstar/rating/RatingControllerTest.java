@@ -418,6 +418,115 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("평점 생성 시 리뷰 공백을 정규화한다")
+    void createRatingNormalizesReviewWhitespace() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-review-normalize",
+                "리뷰 정규화 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-review-normalize-owner");
+
+        // when
+        JsonNode response = postRating(accessToken, "rating-review-normalize-key", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0,
+                  "review": "  음식이   맛있고\\n  친절해요.  "
+                }
+        """.formatted(restaurant.getId()));
+
+        // then
+        Long ratingId = response.path("content").path("id").asLong();
+        assertThat(ratingRepository.findById(ratingId))
+                .get()
+                .extracting(rating -> rating.getReview())
+                .isEqualTo("음식이 맛있고 친절해요.");
+    }
+
+    @Test
+    @DisplayName("금칙어가 포함된 리뷰 평점 생성은 거부한다")
+    void createRatingRejectsProhibitedReview() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-review-prohibited-create",
+                "리뷰 금칙어 생성 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-review-prohibited-create-owner");
+
+        // when
+        mockMvc.perform(post("/api/ratings")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("Idempotency-Key", "rating-review-prohibited-create-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "restaurantId": %d,
+                                  "score": 4.0,
+                                  "review": "음식이 시발 맛없어요"
+                                }
+                                """.formatted(restaurant.getId())))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PROHIBITED_REVIEW"));
+
+        assertThat(ratingRepository.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("금칙어가 포함된 리뷰 평점 수정은 거부하고 기존 리뷰를 유지한다")
+    void updateRatingRejectsProhibitedReviewAndKeepsExistingReview() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-review-prohibited-update",
+                "리뷰 금칙어 수정 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-review-prohibited-update-owner");
+        JsonNode created = postRating(accessToken, "rating-review-prohibited-update-key", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0,
+                  "review": "기존 리뷰"
+                }
+                """.formatted(restaurant.getId()));
+        Long ratingId = created.path("content").path("id").asLong();
+
+        // when
+        mockMvc.perform(patch("/api/ratings/{ratingId}", ratingId)
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "score": 5.0,
+                                  "review": "씨발 맛없어요"
+                                }
+                                """))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PROHIBITED_REVIEW"));
+
+        assertThat(ratingRepository.findById(ratingId))
+                .get()
+                .extracting(rating -> rating.getReview())
+                .isEqualTo("기존 리뷰");
+    }
+
+    @Test
     @DisplayName("작성자는 평점을 수정할 수 있다")
     void updateRatingAllowsOwnerToEditScoreAndReview() throws Exception {
         // given
