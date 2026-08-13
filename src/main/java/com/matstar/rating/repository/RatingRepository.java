@@ -27,6 +27,25 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     List<RatingEntity> findAllByProfileIdOrderByVisitedAtDescIdDesc(@Param("profileId") Long profileId);
 
     @Query("""
+            select rating
+            from RatingEntity rating
+            join fetch rating.restaurant
+            where rating.profile.id = :profileId
+              and (
+                    :cursorVisitedAt is null
+                    or rating.visitedAt < :cursorVisitedAt
+                    or (rating.visitedAt = :cursorVisitedAt and rating.id < :cursorRatingId)
+              )
+            order by rating.visitedAt desc, rating.id desc
+            """)
+    List<RatingEntity> findMyRatingsBeforeCursorOrderByVisitedAtDescIdDesc(
+            @Param("profileId") Long profileId,
+            @Param("cursorVisitedAt") java.time.Instant cursorVisitedAt,
+            @Param("cursorRatingId") Long cursorRatingId,
+            Pageable pageable
+    );
+
+    @Query("""
             select distinct rating
             from RatingEntity rating
             join fetch rating.profile

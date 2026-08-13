@@ -5,15 +5,20 @@ import com.matstar.auth.profile.entity.ProfileStatus;
 import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
+import com.matstar.rating.api.dto.MyRatingPageResponse;
+import com.matstar.rating.api.dto.MyRatingResponse;
 import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RestaurantRatingsResponse;
+import com.matstar.rating.entity.RatingEntity;
 import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -26,11 +31,29 @@ public class RatingQueryService {
     private final RatingResponseMapper ratingResponseMapper;
 
     @Transactional(readOnly = true)
-    public List<RatingListResponse> getMyRatings(Long profileId) {
+    public MyRatingPageResponse getMyRatings(Long profileId, String cursor, int size) {
         loadProfile(profileId);
-        return ratingRepository.findAllByProfileIdOrderByVisitedAtDescIdDesc(profileId).stream()
-                .map(ratingResponseMapper::toRatingListResponse)
+        MyRatingCursor decodedCursor = cursor == null ? null : MyRatingCursor.decode(cursor);
+
+        List<RatingEntity> rows = ratingRepository.findMyRatingsBeforeCursorOrderByVisitedAtDescIdDesc(
+                profileId,
+                decodedCursor == null ? null : decodedCursor.visitedAt(),
+                decodedCursor == null ? null : decodedCursor.ratingId(),
+                PageRequest.of(0, size + 1)
+        );
+        boolean hasNext = rows.size() > size;
+        List<RatingEntity> pageRows = rows.subList(0, Math.min(rows.size(), size));
+        List<MyRatingResponse> content = pageRows.stream()
+                .map(this::toMyRatingResponse)
                 .toList();
+        String nextCursor = hasNext
+                ? new MyRatingCursor(
+                        pageRows.get(pageRows.size() - 1).getVisitedAt(),
+                        pageRows.get(pageRows.size() - 1).getId()
+                ).encode()
+                : null;
+
+        return new MyRatingPageResponse(content, nextCursor, hasNext);
     }
 
     @Transactional(readOnly = true)
@@ -67,6 +90,19 @@ public class RatingQueryService {
     private RestaurantEntity loadRestaurant(Long restaurantId) {
         return restaurantRepository.findById(restaurantId)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+    }
+
+    private MyRatingResponse toMyRatingResponse(RatingEntity rating) {
+        RestaurantEntity restaurant = rating.getRestaurant();
+        return new MyRatingResponse(
+                rating.getId(),
+                restaurant.getId(),
+                restaurant.getName(),
+                restaurant.getCategory(),
+                rating.getScore(),
+                rating.getReview(),
+                rating.getVisitedAt().atZone(ZoneId.of("Asia/Seoul")).toLocalDate()
+        );
     }
 
 }

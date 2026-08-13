@@ -4,7 +4,7 @@ import com.matstar.auth.profile.principal.ProfilePrincipal;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import com.matstar.rating.api.dto.RatingCreateRequest;
-import com.matstar.rating.api.dto.RatingListResponse;
+import com.matstar.rating.api.dto.MyRatingPageResponse;
 import com.matstar.rating.api.dto.RatingResponse;
 import com.matstar.rating.api.dto.RestaurantRatingsResponse;
 import com.matstar.rating.api.dto.RatingUpdateRequest;
@@ -24,9 +24,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/ratings")
@@ -34,15 +33,19 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RatingController {
 
+    private static final int MAX_MY_RATINGS_SIZE = 50;
+
     private final RatingService ratingService;
 
     @GetMapping("/me")
-    public ResponseDto<List<RatingListResponse>> myRatings(
-            @AuthenticationPrincipal ProfilePrincipal profilePrincipal
+    public ResponseDto<MyRatingPageResponse> myRatings(
+            @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
+            @RequestParam(required = false) String cursor,
+            @Positive @RequestParam(defaultValue = "20") int size
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                ratingService.getMyRatings(profilePrincipal.profileId())
+                ratingService.getMyRatings(profilePrincipal.profileId(), cursor, Math.min(size, MAX_MY_RATINGS_SIZE))
         );
     }
 
