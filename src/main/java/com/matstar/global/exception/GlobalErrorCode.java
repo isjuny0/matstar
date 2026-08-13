@@ -15,6 +15,7 @@ public enum GlobalErrorCode implements ErrorCode {
     INVITE_LINK_EXHAUSTED(HttpStatus.GONE, "INVITE_LINK_EXHAUSTED", "초대 링크 사용 횟수를 초과했습니다."),
     INVITE_LINK_REVOKED(HttpStatus.GONE, "INVITE_LINK_REVOKED", "초대 링크가 철회되었습니다."),
     DUPLICATE_RATING(HttpStatus.CONFLICT, "DUPLICATE_RATING", "이미 해당 식당에 평점을 등록했습니다."),
+    DUPLICATE_PROHIBITED_WORD(HttpStatus.CONFLICT, "DUPLICATE_PROHIBITED_WORD", "이미 등록된 금칙어입니다."),
     PROHIBITED_REVIEW(HttpStatus.BAD_REQUEST, "PROHIBITED_REVIEW", "리뷰에 사용할 수 없는 표현이 포함되어 있습니다."),
     CONFLICT(HttpStatus.CONFLICT, "CONFLICT", "충돌이 발생했습니다."),
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.");
