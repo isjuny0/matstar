@@ -34,13 +34,13 @@ public class RatingWriteService {
     private final RatingRepository ratingRepository;
     private final RatingIdempotencyService ratingIdempotencyService;
     private final RatingResponseMapper ratingResponseMapper;
+    private final RatingReviewPolicy ratingReviewPolicy;
 
     @Transactional
     public RatingResponse createRating(Long profileId, String idempotencyKey, RatingCreateRequest request) {
         validateCreateRequest(profileId, idempotencyKey, request);
 
-        String normalizedReview = normalizeReview(request.review());
-        validateReviewLength(normalizedReview);
+        String normalizedReview = ratingReviewPolicy.normalizeAndValidate(request.review());
 
         String requestHash = ratingIdempotencyService.hashRequest(profileId, request.restaurantId(), request.score(), normalizedReview);
         Instant now = Instant.now();
@@ -64,8 +64,7 @@ public class RatingWriteService {
     public RatingResponse updateRating(Long profileId, Long ratingId, RatingUpdateRequest request) {
         validateUpdateRequest(profileId, ratingId, request);
 
-        String normalizedReview = normalizeReview(request.review());
-        validateReviewLength(normalizedReview);
+        String normalizedReview = ratingReviewPolicy.normalizeAndValidate(request.review());
 
         RatingEntity rating = loadOwnedRating(profileId, ratingId);
         rating.updateFrom(request.score(), normalizedReview);
@@ -120,20 +119,6 @@ public class RatingWriteService {
                 || score.compareTo(MIN_SCORE) < 0
                 || score.compareTo(MAX_SCORE) > 0
                 || score.remainder(HALF_STEP).compareTo(BigDecimal.ZERO) != 0) {
-            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
-        }
-    }
-
-    private String normalizeReview(String review) {
-        if (!StringUtils.hasText(review)) {
-            return null;
-        }
-
-        return review.trim();
-    }
-
-    private void validateReviewLength(String review) {
-        if (review != null && review.length() > 100) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
     }
