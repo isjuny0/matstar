@@ -186,16 +186,29 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 ### `GET /api/ratings/me`
 
-내 평점 목록 조회.
+내 평점 목록을 커서 페이지로 조회한다.
 
-응답 아이템 `RatingListResponse`:
+요청 쿼리:
 
-- `id`
-- `profileId`
-- `nickname`
+- `cursor?`: 이전 페이지 마지막 항목의 `visitedAt`, `ratingId`를 인코딩한 값
+- `size?`: 기본 20, 상한 50
+
+정렬:
+
+- `visitedAt DESC`
+- `ratingId DESC`
+
+응답 `MyRatingPageResponse`:
+
+- `content`
+- `nextCursor`
+- `hasNext`
+
+응답 아이템 `MyRatingResponse`:
+
+- `ratingId`
 - `restaurantId`
 - `restaurantName`
-- `restaurantAddress`
 - `restaurantCategory`
 - `score`
 - `review`

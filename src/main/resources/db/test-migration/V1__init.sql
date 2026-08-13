@@ -64,6 +64,7 @@ CREATE TABLE ratings (
 
 CREATE INDEX idx_ratings_user_id ON ratings (user_id);
 CREATE INDEX idx_ratings_restaurant_id ON ratings (restaurant_id);
+CREATE INDEX idx_ratings_user_visited_at_id_desc ON ratings (user_id, visited_at DESC, id DESC);
 
 CREATE TABLE follows (
     follower_id BIGINT NOT NULL REFERENCES profiles(id),
