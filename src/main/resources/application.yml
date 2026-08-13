@@ -37,16 +37,6 @@ matstar:
     apple-client-id: ${APPLE_CLIENT_ID}
   admin:
     token: ${ADMIN_API_TOKEN}
-  rating:
-    review:
-      prohibited-words:
-        - 시발
-        - 씨발
-        - 병신
-        - 개새끼
-        - 좆
-        - ㅅㅂ
-        - ㅂㅅ
 
 kakao:
   local:

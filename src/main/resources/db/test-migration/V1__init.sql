@@ -66,6 +66,25 @@ CREATE INDEX idx_ratings_user_id ON ratings (user_id);
 CREATE INDEX idx_ratings_restaurant_id ON ratings (restaurant_id);
 CREATE INDEX idx_ratings_user_visited_at_id_desc ON ratings (user_id, visited_at DESC, id DESC);
 
+CREATE TABLE prohibited_words (
+    id BIGSERIAL PRIMARY KEY,
+    word VARCHAR(100) NOT NULL,
+    normalized_word VARCHAR(100) NOT NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_prohibited_words_normalized_word UNIQUE (normalized_word)
+);
+
+INSERT INTO prohibited_words (word, normalized_word) VALUES
+    ('시발', '시발'),
+    ('씨발', '씨발'),
+    ('병신', '병신'),
+    ('개새끼', '개새끼'),
+    ('좆', '좆'),
+    ('ㅅㅂ', 'ㅅㅂ'),
+    ('ㅂㅅ', 'ㅂㅅ');
+
 CREATE TABLE follows (
     follower_id BIGINT NOT NULL REFERENCES profiles(id),
     following_id BIGINT NOT NULL REFERENCES profiles(id),

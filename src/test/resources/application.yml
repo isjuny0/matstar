@@ -5,13 +5,3 @@ matstar:
     token-ttl: 30d
   admin:
     token: test-admin-token
-  rating:
-    review:
-      prohibited-words:
-        - 시발
-        - 씨발
-        - 병신
-        - 개새끼
-        - 좆
-        - ㅅㅂ
-        - ㅂㅅ
