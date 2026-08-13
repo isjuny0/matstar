@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,14 +18,16 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     long deleteByProfileId(Long profileId);
 
     @Query("""
-            select distinct rating
+            select rating
             from RatingEntity rating
-            join fetch rating.profile
             join fetch rating.restaurant
             where rating.profile.id = :profileId
             order by rating.visitedAt desc, rating.id desc
             """)
-    List<RatingEntity> findAllByProfileIdOrderByVisitedAtDescIdDesc(@Param("profileId") Long profileId);
+    List<RatingEntity> findMyRatingsOrderByVisitedAtDescIdDesc(
+            @Param("profileId") Long profileId,
+            Pageable pageable
+    );
 
     @Query("""
             select rating
@@ -32,15 +35,14 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
             join fetch rating.restaurant
             where rating.profile.id = :profileId
               and (
-                    :cursorVisitedAt is null
-                    or rating.visitedAt < :cursorVisitedAt
+                    rating.visitedAt < :cursorVisitedAt
                     or (rating.visitedAt = :cursorVisitedAt and rating.id < :cursorRatingId)
               )
             order by rating.visitedAt desc, rating.id desc
             """)
     List<RatingEntity> findMyRatingsBeforeCursorOrderByVisitedAtDescIdDesc(
             @Param("profileId") Long profileId,
-            @Param("cursorVisitedAt") java.time.Instant cursorVisitedAt,
+            @Param("cursorVisitedAt") Instant cursorVisitedAt,
             @Param("cursorRatingId") Long cursorRatingId,
             Pageable pageable
     );

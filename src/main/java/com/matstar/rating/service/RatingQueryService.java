@@ -35,12 +35,7 @@ public class RatingQueryService {
         loadProfile(profileId);
         MyRatingCursor decodedCursor = cursor == null ? null : MyRatingCursor.decode(cursor);
 
-        List<RatingEntity> rows = ratingRepository.findMyRatingsBeforeCursorOrderByVisitedAtDescIdDesc(
-                profileId,
-                decodedCursor == null ? null : decodedCursor.visitedAt(),
-                decodedCursor == null ? null : decodedCursor.ratingId(),
-                PageRequest.of(0, size + 1)
-        );
+        List<RatingEntity> rows = loadMyRatingPage(profileId, decodedCursor, size);
         boolean hasNext = rows.size() > size;
         List<RatingEntity> pageRows = rows.subList(0, Math.min(rows.size(), size));
         List<MyRatingResponse> content = pageRows.stream()
@@ -54,6 +49,19 @@ public class RatingQueryService {
                 : null;
 
         return new MyRatingPageResponse(content, nextCursor, hasNext);
+    }
+
+    private List<RatingEntity> loadMyRatingPage(Long profileId, MyRatingCursor cursor, int size) {
+        PageRequest pageRequest = PageRequest.of(0, size + 1);
+        if (cursor == null) {
+            return ratingRepository.findMyRatingsOrderByVisitedAtDescIdDesc(profileId, pageRequest);
+        }
+        return ratingRepository.findMyRatingsBeforeCursorOrderByVisitedAtDescIdDesc(
+                profileId,
+                cursor.visitedAt(),
+                cursor.ratingId(),
+                pageRequest
+        );
     }
 
     @Transactional(readOnly = true)
