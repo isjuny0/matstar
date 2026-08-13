@@ -23,16 +23,17 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import com.matstar.support.TestDatabaseCleaner;
 
+import java.time.Instant;
+import java.sql.Timestamp;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import java.time.Instant;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -300,8 +301,8 @@ class RatingControllerTest {
     }
 
     @Test
-    @DisplayName("내 평점 목록은 내 평점만 최신순으로 반환된다")
-    void getMyRatingsReturnsOnlyOwnRatingsInDescendingOrder() throws Exception {
+    @DisplayName("내 평점 목록은 방문일과 평점 ID 기준 커서 페이지로 반환된다")
+    void getMyRatingsReturnsCursorPageInVisitedAtAndRatingIdDescendingOrder() throws Exception {
         // given
         RestaurantEntity firstRestaurant = restaurantRepository.save(new RestaurantEntity(
                 "KAKAO",
@@ -321,55 +322,83 @@ class RatingControllerTest {
                 37.5670,
                 126.9790
         ));
-        RestaurantEntity otherRestaurant = restaurantRepository.save(new RestaurantEntity(
-                "KAKAO",
-                "rating-list-3",
-                "다른 사람 식당",
-                "중식",
-                "서울",
-                37.5680,
-                126.9800
+        RestaurantEntity thirdRestaurant = restaurantRepository.save(new RestaurantEntity(
+            "KAKAO",
+            "rating-list-3",
+            "세 번째 식당",
+            "중식",
+            "서울",
+            37.5680,
+            126.9800
         ));
         AuthSession owner = loginAndGetSession("rating-list-owner");
-        AuthSession other = loginAndGetSession("rating-list-other");
 
-        postRating(owner.accessToken(), "rating-list-key-1", """
+        JsonNode firstRating = postRating(owner.accessToken(), "rating-list-key-1", """
                 {
                   "restaurantId": %d,
                   "score": 3.5
                 }
                 """.formatted(firstRestaurant.getId()));
-        postRating(owner.accessToken(), "rating-list-key-2", """
+        JsonNode secondRating = postRating(owner.accessToken(), "rating-list-key-2", """
                 {
                   "restaurantId": %d,
                   "score": 4.5
                 }
                 """.formatted(secondRestaurant.getId()));
-        postRating(other.accessToken(), "rating-list-key-3", """
+        JsonNode thirdRating = postRating(owner.accessToken(), "rating-list-key-3", """
                 {
                   "restaurantId": %d,
                   "score": 5.0
                 }
-                """.formatted(otherRestaurant.getId()));
+                """.formatted(thirdRestaurant.getId()));
+        Instant latestVisitedAt = Instant.parse("2026-08-12T12:00:00Z");
+        jdbcTemplate.update(
+                "update ratings set visited_at = ? where id = ?",
+                Timestamp.from(Instant.parse("2026-08-10T12:00:00Z")),
+                firstRating.path("content").path("id").asLong()
+        );
+        jdbcTemplate.update(
+                "update ratings set visited_at = ? where id = ?",
+                Timestamp.from(latestVisitedAt),
+                secondRating.path("content").path("id").asLong()
+        );
+        jdbcTemplate.update(
+                "update ratings set visited_at = ? where id = ?",
+                Timestamp.from(latestVisitedAt),
+                thirdRating.path("content").path("id").asLong()
+        );
 
         // when
-        mockMvc.perform(get("/api/ratings/me")
-                        .header("Authorization", "Bearer " + owner.accessToken()))
+        String firstPageBody = mockMvc.perform(get("/api/ratings/me")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("size", "2"))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
-                .andExpect(jsonPath("$.content.length()").value(2))
-                .andExpect(jsonPath("$.content[0].restaurantId").value(secondRestaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content[0].restaurantName").value(secondRestaurant.getName()))
-                .andExpect(jsonPath("$.content[0].restaurantAddress").value(secondRestaurant.getAddress()))
-                .andExpect(jsonPath("$.content[0].restaurantCategory").value(secondRestaurant.getCategory()))
-                .andExpect(jsonPath("$.content[1].restaurantId").value(firstRestaurant.getId().intValue()))
-                .andExpect(jsonPath("$.content[1].restaurantName").value(firstRestaurant.getName()))
-                .andExpect(jsonPath("$.content[1].restaurantAddress").value(firstRestaurant.getAddress()))
-                .andExpect(jsonPath("$.content[1].restaurantCategory").value(firstRestaurant.getCategory()))
-                .andExpect(jsonPath("$.content[0].profileId").value(owner.profileId().intValue()))
-                .andExpect(jsonPath("$.content[0].nickname").value(owner.nickname()))
-                .andExpect(jsonPath("$.content[1].nickname").value(owner.nickname()));
+                .andExpect(jsonPath("$.content.content.length()").value(2))
+                .andExpect(jsonPath("$.content.content[0].ratingId").value(thirdRating.path("content").path("id").asInt()))
+                .andExpect(jsonPath("$.content.content[0].restaurantId").value(thirdRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.content[0].restaurantName").value(thirdRestaurant.getName()))
+                .andExpect(jsonPath("$.content.content[0].restaurantCategory").value(thirdRestaurant.getCategory()))
+                .andExpect(jsonPath("$.content.content[0].visitedAt").value("2026-08-12"))
+                .andExpect(jsonPath("$.content.content[1].ratingId").value(secondRating.path("content").path("id").asInt()))
+                .andExpect(jsonPath("$.content.hasNext").value(true))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String nextCursor = objectMapper.readTree(firstPageBody).path("content").path("nextCursor").asText();
+
+        mockMvc.perform(get("/api/ratings/me")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("size", "2")
+                        .param("cursor", nextCursor))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.content.length()").value(1))
+                .andExpect(jsonPath("$.content.content[0].ratingId").value(firstRating.path("content").path("id").asInt()))
+                .andExpect(jsonPath("$.content.content[0].restaurantId").value(firstRestaurant.getId().intValue()))
+                .andExpect(jsonPath("$.content.hasNext").value(false))
+                .andExpect(jsonPath("$.content.nextCursor").isEmpty());
     }
 
     @Test
