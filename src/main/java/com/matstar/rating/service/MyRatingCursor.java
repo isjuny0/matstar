@@ -4,6 +4,7 @@ import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 
 import java.nio.charset.StandardCharsets;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.Base64;
 
@@ -30,7 +31,7 @@ record MyRatingCursor(Instant visitedAt, Long ratingId) {
                 throw new IllegalArgumentException();
             }
             return new MyRatingCursor(visitedAt, ratingId);
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | DateTimeException ex) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
     }

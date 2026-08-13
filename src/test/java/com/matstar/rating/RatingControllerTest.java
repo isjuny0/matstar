@@ -402,6 +402,22 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("표현 범위를 벗어난 내 평점 커서는 잘못된 요청으로 처리한다")
+    void getMyRatingsRejectsOutOfRangeCursor() throws Exception {
+        // given
+        AuthSession owner = loginAndGetSession("rating-list-invalid-cursor-owner");
+        String outOfRangeCursor = "OTIyMzM3MjAzNjg1NDc3NTgwNzowOjE";
+
+        // when
+        mockMvc.perform(get("/api/ratings/me")
+                        .header("Authorization", "Bearer " + owner.accessToken())
+                        .param("cursor", outOfRangeCursor))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
     @DisplayName("작성자는 평점을 수정할 수 있다")
     void updateRatingAllowsOwnerToEditScoreAndReview() throws Exception {
         // given
