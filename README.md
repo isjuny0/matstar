@@ -79,7 +79,7 @@
 | 친구 | `GET /api/feed/friends`, `POST /api/invites`, `GET /api/invites/current`, `POST /api/invites/:token/accept`, `DELETE /api/follows/:userId` |
 | 차단 | `POST /api/blocks/:userId`, `DELETE /api/blocks/:userId`, `GET /api/blocks` |
 | 신고 | `POST /api/reports` |
-| 운영자 | `PATCH /api/admin/profiles/:profileId/suspend`, `PATCH /api/admin/profiles/:profileId/activate` |
+| 운영자 | 사용자 정지·해제, 리뷰 금칙어 목록·등록·수정 |
 
 ## 기술 스택
 

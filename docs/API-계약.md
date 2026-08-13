@@ -450,3 +450,36 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 요청 헤더:
 
 - `X-Admin-Token`
+
+### `GET /api/admin/prohibited-words`
+
+금칙어 전체 목록을 조회한다. 비활성 금칙어도 포함한다.
+
+응답 아이템 `ProhibitedWordResponse`:
+
+- `id`
+- `word`
+- `active`
+- `createdAt`
+- `updatedAt`
+
+### `POST /api/admin/prohibited-words`
+
+금칙어를 활성 상태로 등록한다.
+
+요청 본문:
+
+- `word`
+
+Unicode 공백과 대소문자를 정규화한 값이 이미 존재하면 `409 DUPLICATE_PROHIBITED_WORD`를 반환한다.
+
+### `PATCH /api/admin/prohibited-words/{prohibitedWordId}`
+
+금칙어 문구 또는 활성 상태를 수정한다.
+
+요청 본문:
+
+- `word?`
+- `active?`
+
+`word`, `active` 중 하나 이상을 전달해야 한다. 비활성 금칙어는 리뷰 검사에서 제외한다.
