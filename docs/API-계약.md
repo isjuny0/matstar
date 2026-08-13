@@ -245,7 +245,14 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 - `restaurantId`
 - `score`
-- `review`
+- `review?`
+
+리뷰 정책:
+
+- 앞뒤 공백을 제거하고 연속 공백과 줄바꿈은 공백 하나로 정규화한다.
+- 정규화 후 빈 리뷰는 `null`로 저장한다.
+- 정규화된 리뷰는 최대 100자여야 한다.
+- 설정된 금칙어가 포함되면 `400 PROHIBITED_REVIEW`를 반환한다.
 
 응답 `RatingResponse`:
 
@@ -262,7 +269,9 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 요청 본문 `RatingUpdateRequest`:
 
 - `score`
-- `review`
+- `review?`
+
+리뷰 정책은 평점 생성과 동일하게 적용한다.
 
 응답 `RatingResponse`
 
