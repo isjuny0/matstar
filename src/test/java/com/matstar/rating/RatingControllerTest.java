@@ -431,15 +431,16 @@ class RatingControllerTest {
                 126.9780
         ));
         String accessToken = loginAndGetAccessToken("rating-review-normalize-owner");
+        String review = "  음식이\u00A0\u00A0맛있고\\n  친절해요.  ";
 
         // when
         JsonNode response = postRating(accessToken, "rating-review-normalize-key", """
                 {
                   "restaurantId": %d,
                   "score": 4.0,
-                  "review": "  음식이   맛있고\\n  친절해요.  "
+                  "review": "%s"
                 }
-        """.formatted(restaurant.getId()));
+        """.formatted(restaurant.getId(), review));
 
         // then
         Long ratingId = response.path("content").path("id").asLong();
@@ -447,6 +448,39 @@ class RatingControllerTest {
                 .get()
                 .extracting(rating -> rating.getReview())
                 .isEqualTo("음식이 맛있고 친절해요.");
+    }
+
+    @Test
+    @DisplayName("Unicode 공백만 있는 리뷰는 null로 저장한다")
+    void createRatingStoresUnicodeWhitespaceOnlyReviewAsNull() throws Exception {
+        // given
+        RestaurantEntity restaurant = restaurantRepository.save(new RestaurantEntity(
+                "KAKAO",
+                "rating-review-unicode-whitespace",
+                "리뷰 Unicode 공백 식당",
+                "한식",
+                "서울",
+                37.5665,
+                126.9780
+        ));
+        String accessToken = loginAndGetAccessToken("rating-review-unicode-whitespace-owner");
+        String review = "\u00A0\u00A0";
+
+        // when
+        JsonNode response = postRating(accessToken, "rating-review-unicode-whitespace-key", """
+                {
+                  "restaurantId": %d,
+                  "score": 4.0,
+                  "review": "%s"
+                }
+                """.formatted(restaurant.getId(), review));
+
+        // then
+        Long ratingId = response.path("content").path("id").asLong();
+        assertThat(ratingRepository.findById(ratingId))
+                .get()
+                .extracting(rating -> rating.getReview())
+                .isNull();
     }
 
     @Test

@@ -5,7 +5,6 @@ import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.config.RatingReviewPolicyProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -15,16 +14,19 @@ import java.util.regex.Pattern;
 public class RatingReviewPolicy {
 
     private static final int MAX_REVIEW_LENGTH = 100;
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    private static final Pattern WHITESPACE = Pattern.compile("[\\s\\p{Z}]+", Pattern.UNICODE_CHARACTER_CLASS);
 
     private final RatingReviewPolicyProperties properties;
 
     public String normalizeAndValidate(String review) {
-        if (!StringUtils.hasText(review)) {
+        if (review == null) {
             return null;
         }
 
-        String normalizedReview = WHITESPACE.matcher(review.strip()).replaceAll(" ");
+        String normalizedReview = WHITESPACE.matcher(review).replaceAll(" ").strip();
+        if (normalizedReview.isBlank()) {
+            return null;
+        }
         if (normalizedReview.length() > MAX_REVIEW_LENGTH) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
