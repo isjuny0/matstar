@@ -24,8 +24,6 @@ public interface ReportRepository extends JpaRepository<ReportEntity, Long> {
 
     long deleteByTargetTypeAndTargetIdIn(ReportTargetType targetType, Collection<Long> targetIds);
 
-    List<ReportEntity> findAllByOrderByCreatedAtAscIdAsc(Pageable pageable);
-
     List<ReportEntity> findByStatusOrderByCreatedAtAscIdAsc(ReportStatus status, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

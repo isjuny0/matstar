@@ -33,7 +33,7 @@ public class AdminReportController {
 
     @GetMapping
     public ResponseDto<List<AdminReportResponse>> getReports(
-            @RequestParam(required = false) ReportStatus status,
+            @RequestParam(defaultValue = "PENDING") ReportStatus status,
             @RequestParam(defaultValue = "20") @Positive int limit
     ) {
         return ResponseDto.ofSuccess(SuccessMessage.OPERATION_SUCCESS, adminReportService.getReports(status, limit));

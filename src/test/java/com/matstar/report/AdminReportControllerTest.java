@@ -73,6 +73,17 @@ class AdminReportControllerTest {
                 .andExpect(jsonPath("$.content.resolutionNote").value("검토 완료"))
                 .andExpect(jsonPath("$.content.resolvedByAdminId").isNumber());
 
+        mockMvc.perform(get("/api/admin/reports").with(AdminTestSession.login(mockMvc, objectMapper)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
+
+        mockMvc.perform(get("/api/admin/reports")
+                        .param("status", "RESOLVED")
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(reportId))
+                .andExpect(jsonPath("$.content[0].status").value("RESOLVED"));
+
         mockMvc.perform(patch("/api/admin/reports/{reportId}/status", reportId)
                         .with(AdminTestSession.login(mockMvc, objectMapper))
                         .contentType(MediaType.APPLICATION_JSON)

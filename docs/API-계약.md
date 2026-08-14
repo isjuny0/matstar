@@ -478,7 +478,7 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 ### `GET /api/admin/reports`
 
-신고 목록을 조회한다. `status?`, `limit?`을 지원한다.
+신고 목록을 조회한다. `status` 기본값은 `PENDING`이며, 처리 대기 신고를 오래된 순으로 반환한다. 처리 완료 이력은 `status=RESOLVED` 또는 `status=DISMISSED`를 명시해 조회한다. `limit?`을 지원한다.
 
 ### `GET /api/admin/reports/{reportId}`
 

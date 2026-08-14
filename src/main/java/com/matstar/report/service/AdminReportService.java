@@ -31,9 +31,7 @@ public class AdminReportService {
     @Transactional(readOnly = true)
     public List<AdminReportResponse> getReports(ReportStatus status, int limit) {
         PageRequest pageable = PageRequest.of(0, Math.min(limit, MAX_LIMIT));
-        List<ReportEntity> reports = status == null
-                ? reportRepository.findAllByOrderByCreatedAtAscIdAsc(pageable)
-                : reportRepository.findByStatusOrderByCreatedAtAscIdAsc(status, pageable);
+        List<ReportEntity> reports = reportRepository.findByStatusOrderByCreatedAtAscIdAsc(status, pageable);
         return reports.stream().map(this::toResponse).toList();
     }
 
