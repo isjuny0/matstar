@@ -40,7 +40,9 @@ class AdminWebControllerTest {
         // when / then
         mockMvc.perform(get("/admin/admin.js"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("CSRF_TOKEN_STORAGE_KEY")));
+                .andExpect(content().string(containsString("CSRF_TOKEN_STORAGE_KEY")))
+                .andExpect(content().string(containsString("function showError")))
+                .andExpect(content().string(containsString("function hideError")));
 
         mockMvc.perform(get("/admin/admin.css"))
                 .andExpect(status().isOk())
