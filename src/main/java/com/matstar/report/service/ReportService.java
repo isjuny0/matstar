@@ -94,8 +94,7 @@ public class ReportService {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
 
-        ProfileEntity targetProfile = profileRepository.findById(targetId)
-                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
+        ProfileEntity targetProfile = loadTargetProfileForUpdate(targetId);
 
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("targetType", ReportTargetType.USER.name());
@@ -113,7 +112,7 @@ public class ReportService {
         }
 
         RestaurantEntity restaurant = rating.getRestaurant();
-        ProfileEntity profile = rating.getProfile();
+        ProfileEntity profile = loadTargetProfileForUpdate(rating.getProfile().getId());
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("targetType", ReportTargetType.RATING.name());
         snapshot.put("targetId", rating.getId());
@@ -125,6 +124,11 @@ public class ReportService {
         snapshot.put("score", rating.getScore());
         snapshot.put("review", rating.getReview());
         return toJson(snapshot);
+    }
+
+    private ProfileEntity loadTargetProfileForUpdate(Long profileId) {
+        return profileRepository.findByIdForUpdate(profileId)
+                .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
     }
 
     private String normalizeReason(String reason) {
