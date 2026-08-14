@@ -67,13 +67,6 @@ class AdminReportControllerTest {
         mockMvc.perform(patch("/api/admin/reports/{reportId}/status", reportId)
                         .with(AdminTestSession.login(mockMvc, objectMapper))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new ReportStatusUpdateRequest(ReportStatus.REVIEWING, null))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.status").value("REVIEWING"));
-
-        mockMvc.perform(patch("/api/admin/reports/{reportId}/status", reportId)
-                        .with(AdminTestSession.login(mockMvc, objectMapper))
-                        .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new ReportStatusUpdateRequest(ReportStatus.RESOLVED, "검토 완료"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.status").value("RESOLVED"))

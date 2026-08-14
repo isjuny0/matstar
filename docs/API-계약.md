@@ -486,11 +486,11 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 ### `PATCH /api/admin/reports/{reportId}/status`
 
-신고 상태를 변경한다. `PENDING → REVIEWING → RESOLVED/DISMISSED` 순서만 허용하며 종료 상태는 다시 변경할 수 없다.
+신고 상태를 변경한다. `PENDING → RESOLVED/DISMISSED`만 허용하며 종료 상태는 다시 변경할 수 없다.
 
 요청 본문:
 
-- `status`: `REVIEWING`, `RESOLVED`, `DISMISSED`
+- `status`: `RESOLVED`, `DISMISSED`
 - `resolutionNote?`: 종료 처리 메모
 
 ### `GET /api/admin/prohibited-words`

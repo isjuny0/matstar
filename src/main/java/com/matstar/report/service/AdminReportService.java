@@ -46,13 +46,9 @@ public class AdminReportService {
     public AdminReportDetailResponse updateStatus(Long adminUserId, Long reportId, ReportStatusUpdateRequest request) {
         ReportEntity report = loadReportForUpdate(reportId);
         try {
-            if (request.status() == ReportStatus.REVIEWING) {
-                report.startReview();
-            } else {
-                AdminUserEntity adminUser = adminUserRepository.findById(adminUserId)
-                        .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
-                report.resolve(request.status(), adminUser, normalizeResolutionNote(request.resolutionNote()), Instant.now());
-            }
+            AdminUserEntity adminUser = adminUserRepository.findById(adminUserId)
+                    .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
+            report.resolve(request.status(), adminUser, normalizeResolutionNote(request.resolutionNote()), Instant.now());
         } catch (IllegalStateException ex) {
             throw new ApiException(GlobalErrorCode.CONFLICT);
         } catch (IllegalArgumentException ex) {

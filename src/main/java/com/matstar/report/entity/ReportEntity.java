@@ -97,15 +97,8 @@ public class ReportEntity {
         }
     }
 
-    public void startReview() {
-        if (status != ReportStatus.PENDING) {
-            throw new IllegalStateException("대기 중인 신고만 검토를 시작할 수 있습니다.");
-        }
-        status = ReportStatus.REVIEWING;
-    }
-
     public void resolve(ReportStatus status, AdminUserEntity adminUser, String resolutionNote, Instant resolvedAt) {
-        if (this.status != ReportStatus.PENDING && this.status != ReportStatus.REVIEWING) {
+        if (this.status != ReportStatus.PENDING) {
             throw new IllegalStateException("종료된 신고는 변경할 수 없습니다.");
         }
         if (status != ReportStatus.RESOLVED && status != ReportStatus.DISMISSED) {
