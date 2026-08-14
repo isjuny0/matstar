@@ -48,7 +48,8 @@ class AdminWebControllerTest {
 
         mockMvc.perform(get("/admin/admin.css"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("--accent")));
+                .andExpect(content().string(containsString("--accent")))
+                .andExpect(content().string(containsString("[hidden] { display: none !important; }")));
 
         mockMvc.perform(get("/admin/favicon.svg"))
                 .andExpect(status().isOk())
