@@ -2,14 +2,18 @@ package com.matstar.report.service;
 
 import com.matstar.auth.admin.entity.AdminUserEntity;
 import com.matstar.auth.admin.repository.AdminUserRepository;
+import com.matstar.auth.admin.service.AdminProfileService;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.report.api.dto.AdminReportDetailResponse;
 import com.matstar.report.api.dto.AdminReportResponse;
-import com.matstar.report.api.dto.ReportStatusUpdateRequest;
+import com.matstar.report.api.dto.ReportResolutionRequest;
+import com.matstar.report.domain.ReportResolutionAction;
 import com.matstar.report.domain.ReportStatus;
+import com.matstar.report.domain.ReportTargetType;
 import com.matstar.report.entity.ReportEntity;
 import com.matstar.report.repository.ReportRepository;
+import com.matstar.rating.service.AdminRatingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -27,6 +31,8 @@ public class AdminReportService {
 
     private final ReportRepository reportRepository;
     private final AdminUserRepository adminUserRepository;
+    private final AdminProfileService adminProfileService;
+    private final AdminRatingService adminRatingService;
 
     @Transactional(readOnly = true)
     public List<AdminReportResponse> getReports(ReportStatus status, int limit) {
@@ -41,14 +47,22 @@ public class AdminReportService {
     }
 
     @Transactional
-    public AdminReportDetailResponse updateStatus(Long adminUserId, Long reportId, ReportStatusUpdateRequest request) {
+    public AdminReportDetailResponse resolveReport(Long adminUserId, Long reportId, ReportResolutionRequest request) {
         ReportEntity report = loadReportForUpdate(reportId);
+        if (report.getStatus() != ReportStatus.PENDING) {
+            return toDetailResponse(report);
+        }
+
         try {
             AdminUserEntity adminUser = adminUserRepository.findById(adminUserId)
                     .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
-            report.resolve(request.status(), adminUser, normalizeResolutionNote(request.resolutionNote()), Instant.now());
-        } catch (IllegalStateException ex) {
-            throw new ApiException(GlobalErrorCode.CONFLICT);
+            applyResolutionAction(report, request.action());
+            report.resolve(
+                    resolveStatus(request.action()),
+                    adminUser,
+                    normalizeResolutionNote(request.resolutionNote()),
+                    Instant.now()
+            );
         } catch (IllegalArgumentException ex) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
@@ -67,6 +81,32 @@ public class AdminReportService {
 
     private String normalizeResolutionNote(String resolutionNote) {
         return StringUtils.hasText(resolutionNote) ? resolutionNote.trim() : null;
+    }
+
+    private void applyResolutionAction(ReportEntity report, ReportResolutionAction action) {
+        switch (action) {
+            case SUSPEND_PROFILE -> {
+                validateTargetType(report, ReportTargetType.USER);
+                adminProfileService.suspendProfile(report.getTargetId());
+            }
+            case DELETE_RATING -> {
+                validateTargetType(report, ReportTargetType.RATING);
+                adminRatingService.deleteRating(report.getTargetId());
+            }
+            case DISMISS -> {
+                // No target action is needed when the report is dismissed.
+            }
+        }
+    }
+
+    private ReportStatus resolveStatus(ReportResolutionAction action) {
+        return action == ReportResolutionAction.DISMISS ? ReportStatus.DISMISSED : ReportStatus.RESOLVED;
+    }
+
+    private void validateTargetType(ReportEntity report, ReportTargetType expectedTargetType) {
+        if (report.getTargetType() != expectedTargetType) {
+            throw new IllegalArgumentException("신고 대상과 조치가 일치하지 않습니다.");
+        }
     }
 
     private AdminReportResponse toResponse(ReportEntity report) {

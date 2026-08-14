@@ -3,7 +3,8 @@ const CSRF_TOKEN_STORAGE_KEY = "matstar.admin.csrf-token";
 const state = {
     csrfToken: sessionStorage.getItem(CSRF_TOKEN_STORAGE_KEY),
     selectedReportId: null,
-    reports: []
+    reports: [],
+    isProcessing: false
 };
 
 const loginScreen = document.querySelector("#login-screen");
@@ -103,6 +104,7 @@ function renderReportList() {
         const button = document.createElement("button");
         button.type = "button";
         button.className = `report-row${report.id === state.selectedReportId ? " is-selected" : ""}`;
+        button.disabled = state.isProcessing;
         button.addEventListener("click", () => loadReportDetail(report.id));
 
         const meta = document.createElement("span");
@@ -122,6 +124,9 @@ function renderReportList() {
 }
 
 async function loadReportDetail(reportId) {
+    if (state.isProcessing) {
+        return;
+    }
     hideError(consoleError);
     try {
         const report = await request(`/api/admin/reports/${reportId}`);
@@ -159,6 +164,7 @@ function renderReportDetail(report) {
     note.id = "resolution-note";
     note.maxLength = 500;
     note.placeholder = "조치 또는 기각 사유를 남깁니다. (선택)";
+    note.disabled = state.isProcessing;
     noteLabel.append(note);
 
     const actions = document.createElement("div");
@@ -177,47 +183,56 @@ async function suspendProfileAndResolve(report) {
     if (!confirm("대상 계정을 정지하고 신고를 종료할까요?")) {
         return;
     }
-    await performAction(async () => {
-        await request(`/api/admin/profiles/${report.targetId}/suspend`, {method: "PATCH"});
-        await resolveReport(report, "RESOLVED");
-    });
+    await performAction((resolutionNote) => resolveReport(report, "SUSPEND_PROFILE", resolutionNote));
 }
 
 async function deleteRatingAndResolve(report) {
     if (!confirm("대상 평점을 삭제하고 신고를 종료할까요?")) {
         return;
     }
-    await performAction(async () => {
-        await request(`/api/admin/ratings/${report.targetId}`, {method: "DELETE"});
-        await resolveReport(report, "RESOLVED");
-    });
+    await performAction((resolutionNote) => resolveReport(report, "DELETE_RATING", resolutionNote));
 }
 
 async function dismissReport(report) {
     if (!confirm("이 신고를 기각할까요?")) {
         return;
     }
-    await performAction(() => resolveReport(report, "DISMISSED"));
+    await performAction((resolutionNote) => resolveReport(report, "DISMISS", resolutionNote));
 }
 
 async function performAction(action) {
+    if (state.isProcessing) {
+        return;
+    }
+    const resolutionNote = document.querySelector("#resolution-note")?.value.trim() || null;
+    setProcessing(true);
     hideError(consoleError);
     try {
-        await action();
+        await action(resolutionNote);
         state.selectedReportId = null;
         await loadReports();
     } catch (error) {
         showError(consoleError, error.message);
+    } finally {
+        setProcessing(false);
     }
 }
 
-function resolveReport(report, status) {
-    return request(`/api/admin/reports/${report.id}/status`, {
+function resolveReport(report, action, resolutionNote) {
+    return request(`/api/admin/reports/${report.id}/resolve`, {
         method: "PATCH",
         body: JSON.stringify({
-            status,
-            resolutionNote: document.querySelector("#resolution-note").value || null
+            action,
+            resolutionNote
         })
+    });
+}
+
+function setProcessing(isProcessing) {
+    state.isProcessing = isProcessing;
+    document.querySelector("#refresh-button").disabled = isProcessing;
+    document.querySelectorAll(".report-row, .report-actions .button").forEach((button) => {
+        button.disabled = isProcessing;
     });
 }
 
@@ -278,6 +293,7 @@ function createActionButton(label, className, handler) {
     button.type = "button";
     button.className = `button ${className}`;
     button.textContent = label;
+    button.disabled = state.isProcessing;
     button.addEventListener("click", handler);
     return button;
 }

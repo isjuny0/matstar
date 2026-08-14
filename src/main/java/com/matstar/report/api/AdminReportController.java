@@ -5,7 +5,7 @@ import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.dto.SuccessMessage;
 import com.matstar.report.api.dto.AdminReportDetailResponse;
 import com.matstar.report.api.dto.AdminReportResponse;
-import com.matstar.report.api.dto.ReportStatusUpdateRequest;
+import com.matstar.report.api.dto.ReportResolutionRequest;
 import com.matstar.report.domain.ReportStatus;
 import com.matstar.report.service.AdminReportService;
 import jakarta.validation.Valid;
@@ -44,15 +44,15 @@ public class AdminReportController {
         return ResponseDto.ofSuccess(SuccessMessage.OPERATION_SUCCESS, adminReportService.getReport(reportId));
     }
 
-    @PatchMapping("/{reportId}/status")
-    public ResponseDto<AdminReportDetailResponse> updateStatus(
+    @PatchMapping("/{reportId}/resolve")
+    public ResponseDto<AdminReportDetailResponse> resolveReport(
             @AuthenticationPrincipal AdminPrincipal principal,
             @Positive @PathVariable Long reportId,
-            @Valid @RequestBody ReportStatusUpdateRequest request
+            @Valid @RequestBody ReportResolutionRequest request
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.UPDATE_SUCCESS,
-                adminReportService.updateStatus(principal.adminUserId(), reportId, request)
+                adminReportService.resolveReport(principal.adminUserId(), reportId, request)
         );
     }
 }
