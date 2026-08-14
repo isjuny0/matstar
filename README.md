@@ -52,6 +52,7 @@
 - 사용자 차단 / 차단 해제
 - 사용자 및 평점 신고
 - 계정 탈퇴 및 관련 데이터 삭제
+- Thymeleaf 기반 관리자 신고 운영 화면
 
 ## 핵심 설계
 
@@ -79,7 +80,7 @@
 | 친구 | `GET /api/feed/friends`, `POST /api/invites`, `GET /api/invites/current`, `POST /api/invites/:token/accept`, `DELETE /api/follows/:userId` |
 | 차단 | `POST /api/blocks/:userId`, `DELETE /api/blocks/:userId`, `GET /api/blocks` |
 | 신고 | `POST /api/reports` |
-| 운영자 | 사용자 정지·해제, 리뷰 금칙어 목록·등록·수정 |
+| 운영자 | `/admin` 신고 운영 화면, 사용자 정지·해제, 신고 대상 평점 삭제, 리뷰 금칙어 목록·등록·수정 |
 
 ## 기술 스택
 
@@ -112,6 +113,7 @@
 - [x] 식당 조회 및 저장
 - [x] 평점 등록 / 조회 / 지도 노출
 - [x] 친구 / 차단 / 신고 / 탈퇴 흐름
+- [x] 관리자 신고 운영 화면
 - [x] 테스트 정리 및 CI 통과 기준 정비
 - [ ] Apple Developer 가입 후 Sign in with Apple 구현
 - [ ] iOS 클라이언트와의 최종 계약 동기화
