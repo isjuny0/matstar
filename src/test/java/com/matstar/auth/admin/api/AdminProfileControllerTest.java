@@ -19,6 +19,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import com.matstar.support.TestDatabaseCleaner;
+import com.matstar.support.AdminTestSession;
+import jakarta.servlet.http.Cookie;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,8 +34,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @DisplayName("운영자 프로필")
 class AdminProfileControllerTest {
-
-    private static final String ADMIN_TOKEN = "test-admin-token";
 
     @Autowired
     private MockMvc mockMvc;
@@ -66,7 +66,7 @@ class AdminProfileControllerTest {
 
         // when
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", user.profileId())
-                        .header("X-Admin-Token", ADMIN_TOKEN))
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
@@ -94,7 +94,7 @@ class AdminProfileControllerTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/activate", user.profileId())
-                        .header("X-Admin-Token", ADMIN_TOKEN))
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
@@ -111,14 +111,14 @@ class AdminProfileControllerTest {
     }
 
     @Test
-    @DisplayName("잘못된 운영자 토큰이면 정지할 수 없다")
-    void rejectInvalidAdminToken() throws Exception {
+    @DisplayName("잘못된 운영자 세션이면 정지할 수 없다")
+    void rejectInvalidAdminSession() throws Exception {
         // given
         AuthSession user = loginAndGetSession("invite-admin-invalid-token-user");
 
         // when
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", user.profileId())
-                        .header("X-Admin-Token", "wrong-token"))
+                        .cookie(new Cookie("MATSTAR_ADMIN_SESSION", "wrong-token")))
                 // then
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));

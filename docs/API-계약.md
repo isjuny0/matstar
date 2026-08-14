@@ -440,21 +440,41 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 ## 9. 운영자
 
+관리자 API는 `MATSTAR_ADMIN_SESSION` HttpOnly 세션 쿠키로 인증한다. 관리자 로그인 외의 `/api/admin/**` 요청은 유효한 관리자 세션이 필요하다.
+
+`POST`, `PUT`, `PATCH`, `DELETE` 요청은 세션 쿠키와 함께 로그인 응답의 `csrfToken`을 `X-CSRF-Token` 헤더로 전달해야 한다. `GET`과 로그인 요청은 CSRF 토큰 검증 대상이 아니다.
+
+### `POST /api/admin/auth/login`
+
+관리자 이메일과 비밀번호로 로그인하고 관리자 세션 쿠키를 발급한다.
+
+요청 본문 `AdminLoginRequest`:
+
+- `email`
+- `password`
+
+응답 `AdminSessionResponse`:
+
+- `adminUserId`
+- `email`
+- `expiresAt`
+- `csrfToken`: 관리자 웹이 상태 변경 요청의 `X-CSRF-Token` 헤더에 사용하는 세션별 토큰
+
+### `POST /api/admin/auth/logout`
+
+현재 관리자 세션을 폐기하고 세션 쿠키를 삭제한다.
+
+### `GET /api/admin/auth/me`
+
+현재 로그인한 관리자 정보를 조회한다.
+
 ### `PATCH /api/admin/profiles/{profileId}/suspend`
 
 사용자 정지.
 
-요청 헤더:
-
-- `X-Admin-Token`
-
 ### `PATCH /api/admin/profiles/{profileId}/activate`
 
 사용자 해제.
-
-요청 헤더:
-
-- `X-Admin-Token`
 
 ### `GET /api/admin/prohibited-words`
 

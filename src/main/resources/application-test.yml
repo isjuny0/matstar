@@ -18,6 +18,12 @@ report:
   mail:
     to: dev@example.com
 
+matstar:
+  admin:
+    bootstrap-email: admin@example.com
+    bootstrap-password: test-admin-password
+    session-ttl: 8h
+
 management:
   health:
     mail:

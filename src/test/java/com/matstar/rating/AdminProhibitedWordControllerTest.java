@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import com.matstar.support.AdminTestSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -26,8 +27,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @DisplayName("운영자 금칙어")
 class AdminProhibitedWordControllerTest {
-
-    private static final String ADMIN_TOKEN = "test-admin-token";
 
     @Autowired
     private MockMvc mockMvc;
@@ -58,7 +57,7 @@ class AdminProhibitedWordControllerTest {
 
         // when
         mockMvc.perform(post("/api/admin/prohibited-words")
-                        .header("X-Admin-Token", ADMIN_TOKEN)
+                        .with(AdminTestSession.login(mockMvc, objectMapper))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 // then
@@ -68,7 +67,7 @@ class AdminProhibitedWordControllerTest {
                 .andExpect(jsonPath("$.content.active").value(true));
 
         mockMvc.perform(get("/api/admin/prohibited-words")
-                        .header("X-Admin-Token", ADMIN_TOKEN))
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.word == '테스트금칙어 문구')]").exists());
     }
@@ -81,7 +80,7 @@ class AdminProhibitedWordControllerTest {
 
         // when
         mockMvc.perform(post("/api/admin/prohibited-words")
-                        .header("X-Admin-Token", ADMIN_TOKEN)
+                        .with(AdminTestSession.login(mockMvc, objectMapper))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -102,7 +101,7 @@ class AdminProhibitedWordControllerTest {
 
         // when
         mockMvc.perform(patch("/api/admin/prohibited-words/{prohibitedWordId}", prohibitedWordId)
-                        .header("X-Admin-Token", ADMIN_TOKEN)
+                        .with(AdminTestSession.login(mockMvc, objectMapper))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -134,7 +133,7 @@ class AdminProhibitedWordControllerTest {
 
     private JsonNode createProhibitedWord(String word) throws Exception {
         String responseBody = mockMvc.perform(post("/api/admin/prohibited-words")
-                        .header("X-Admin-Token", ADMIN_TOKEN)
+                        .with(AdminTestSession.login(mockMvc, objectMapper))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CreateRequest(word))))
                 .andExpect(status().isOk())
