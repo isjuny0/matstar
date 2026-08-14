@@ -280,6 +280,16 @@ function clearSession() {
     sessionStorage.removeItem(CSRF_TOKEN_STORAGE_KEY);
 }
 
+function showError(element, message) {
+    element.textContent = message;
+    element.hidden = false;
+}
+
+function hideError(element) {
+    element.textContent = "";
+    element.hidden = true;
+}
+
 function renderEmptyDetail() {
     reportDetail.replaceChildren();
     const empty = document.createElement("div");
