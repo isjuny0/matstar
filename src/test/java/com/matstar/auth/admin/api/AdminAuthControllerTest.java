@@ -2,6 +2,7 @@ package com.matstar.auth.admin.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.admin.api.dto.AdminLoginRequest;
+import com.matstar.support.AdminTestSession;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -57,16 +58,28 @@ class AdminAuthControllerTest {
     @DisplayName("로그아웃한 관리자 세션은 더 이상 사용할 수 없다")
     void logoutRevokesAdminSession() throws Exception {
         // given
-        Cookie sessionCookie = login();
+        AdminTestSession.AdminSession session = AdminTestSession.login(mockMvc, objectMapper);
 
         // when
-        mockMvc.perform(post("/api/admin/auth/logout").cookie(sessionCookie))
+        mockMvc.perform(post("/api/admin/auth/logout").with(session))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(cookie().maxAge(AdminAuthController.SESSION_COOKIE_NAME, 0));
 
-        mockMvc.perform(get("/api/admin/auth/me").cookie(sessionCookie))
+        mockMvc.perform(get("/api/admin/auth/me").cookie(session.cookie()))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("CSRF 토큰 없이 관리자 상태 변경 요청을 보낼 수 없다")
+    void logoutRejectsMissingCsrfToken() throws Exception {
+        // given
+        AdminTestSession.AdminSession session = AdminTestSession.login(mockMvc, objectMapper);
+
+        // when / then
+        mockMvc.perform(post("/api/admin/auth/logout").cookie(session.cookie()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test

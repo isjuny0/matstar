@@ -57,7 +57,7 @@ class AdminProhibitedWordControllerTest {
 
         // when
         mockMvc.perform(post("/api/admin/prohibited-words")
-                        .cookie(AdminTestSession.login(mockMvc, objectMapper))
+                        .with(AdminTestSession.login(mockMvc, objectMapper))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 // then
@@ -67,7 +67,7 @@ class AdminProhibitedWordControllerTest {
                 .andExpect(jsonPath("$.content.active").value(true));
 
         mockMvc.perform(get("/api/admin/prohibited-words")
-                        .cookie(AdminTestSession.login(mockMvc, objectMapper)))
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.word == '테스트금칙어 문구')]").exists());
     }
@@ -80,7 +80,7 @@ class AdminProhibitedWordControllerTest {
 
         // when
         mockMvc.perform(post("/api/admin/prohibited-words")
-                        .cookie(AdminTestSession.login(mockMvc, objectMapper))
+                        .with(AdminTestSession.login(mockMvc, objectMapper))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -101,7 +101,7 @@ class AdminProhibitedWordControllerTest {
 
         // when
         mockMvc.perform(patch("/api/admin/prohibited-words/{prohibitedWordId}", prohibitedWordId)
-                        .cookie(AdminTestSession.login(mockMvc, objectMapper))
+                        .with(AdminTestSession.login(mockMvc, objectMapper))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -133,7 +133,7 @@ class AdminProhibitedWordControllerTest {
 
     private JsonNode createProhibitedWord(String word) throws Exception {
         String responseBody = mockMvc.perform(post("/api/admin/prohibited-words")
-                        .cookie(AdminTestSession.login(mockMvc, objectMapper))
+                        .with(AdminTestSession.login(mockMvc, objectMapper))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CreateRequest(word))))
                 .andExpect(status().isOk())

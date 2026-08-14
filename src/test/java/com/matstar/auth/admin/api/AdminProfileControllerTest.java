@@ -66,7 +66,7 @@ class AdminProfileControllerTest {
 
         // when
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", user.profileId())
-                        .cookie(AdminTestSession.login(mockMvc, objectMapper)))
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
@@ -94,7 +94,7 @@ class AdminProfileControllerTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/activate", user.profileId())
-                        .cookie(AdminTestSession.login(mockMvc, objectMapper)))
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 

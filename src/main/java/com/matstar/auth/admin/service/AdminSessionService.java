@@ -43,10 +43,17 @@ public class AdminSessionService {
 
         Instant now = Instant.now();
         String token = createToken();
+        String csrfToken = createToken();
         Instant expiresAt = now.plus(adminProperties.sessionTtl());
-        adminSessionRepository.save(new AdminSessionEntity(adminUser, hashToken(token), expiresAt, now));
+        adminSessionRepository.save(new AdminSessionEntity(
+                adminUser,
+                hashToken(token),
+                hashToken(csrfToken),
+                expiresAt,
+                now
+        ));
         adminUser.markLoggedIn(now);
-        return new AdminSession(token, new AdminPrincipal(adminUser.getId(), adminUser.getEmail()), expiresAt);
+        return new AdminSession(token, csrfToken, new AdminPrincipal(adminUser.getId(), adminUser.getEmail()), expiresAt);
     }
 
     @Transactional(readOnly = true)
@@ -67,6 +74,22 @@ public class AdminSessionService {
         }
         adminSessionRepository.findByTokenHash(hashToken(token))
                 .ifPresent(session -> session.revoke(Instant.now()));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isCsrfTokenValid(String sessionToken, String csrfToken) {
+        if (sessionToken == null || sessionToken.isBlank() || csrfToken == null || csrfToken.isBlank()) {
+            return false;
+        }
+
+        return adminSessionRepository.findByTokenHash(hashToken(sessionToken))
+                .filter(session -> session.isActive(Instant.now()))
+                .map(AdminSessionEntity::getCsrfTokenHash)
+                .filter(csrfTokenHash -> MessageDigest.isEqual(
+                        csrfTokenHash.getBytes(StandardCharsets.UTF_8),
+                        hashToken(csrfToken).getBytes(StandardCharsets.UTF_8)
+                ))
+                .isPresent();
     }
 
     private String normalizeEmail(String email) {
@@ -91,6 +114,6 @@ public class AdminSessionService {
         }
     }
 
-    public record AdminSession(String token, AdminPrincipal principal, Instant expiresAt) {
+    public record AdminSession(String token, String csrfToken, AdminPrincipal principal, Instant expiresAt) {
     }
 }

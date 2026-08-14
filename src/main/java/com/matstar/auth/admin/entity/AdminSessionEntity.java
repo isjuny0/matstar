@@ -32,6 +32,9 @@ public class AdminSessionEntity {
     @Column(name = "token_hash", nullable = false, unique = true, length = 64)
     private String tokenHash;
 
+    @Column(name = "csrf_token_hash", nullable = false, length = 64)
+    private String csrfTokenHash;
+
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
@@ -41,9 +44,16 @@ public class AdminSessionEntity {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
-    public AdminSessionEntity(AdminUserEntity adminUser, String tokenHash, Instant expiresAt, Instant createdAt) {
+    public AdminSessionEntity(
+            AdminUserEntity adminUser,
+            String tokenHash,
+            String csrfTokenHash,
+            Instant expiresAt,
+            Instant createdAt
+    ) {
         this.adminUser = adminUser;
         this.tokenHash = tokenHash;
+        this.csrfTokenHash = csrfTokenHash;
         this.expiresAt = expiresAt;
         this.createdAt = createdAt;
     }

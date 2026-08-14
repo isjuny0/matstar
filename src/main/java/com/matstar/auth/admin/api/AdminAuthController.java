@@ -39,7 +39,7 @@ public class AdminAuthController {
         response.addHeader("Set-Cookie", createSessionCookie(session.token(), session.expiresAt()).toString());
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                new AdminSessionResponse(session.principal().adminUserId(), session.principal().email(), session.expiresAt())
+                new AdminSessionResponse(session.principal().adminUserId(), session.principal().email(), session.expiresAt(), session.csrfToken())
         );
     }
 
@@ -54,7 +54,7 @@ public class AdminAuthController {
     public ResponseDto<AdminSessionResponse> getCurrentAdmin(@AuthenticationPrincipal AdminPrincipal principal) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                new AdminSessionResponse(principal.adminUserId(), principal.email(), null)
+                new AdminSessionResponse(principal.adminUserId(), principal.email(), null, null)
         );
     }
 

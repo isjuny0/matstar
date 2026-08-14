@@ -5,6 +5,7 @@ import java.time.Instant;
 public record AdminSessionResponse(
         Long adminUserId,
         String email,
-        Instant expiresAt
+        Instant expiresAt,
+        String csrfToken
 ) {
 }

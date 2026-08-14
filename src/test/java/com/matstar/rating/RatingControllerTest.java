@@ -922,7 +922,7 @@ class RatingControllerTest {
                 """.formatted(restaurant.getId()));
 
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", friend.profileId())
-                        .cookie(AdminTestSession.login(mockMvc, objectMapper)))
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
@@ -1082,7 +1082,7 @@ class RatingControllerTest {
                 """.formatted(restaurant.getId()));
 
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", friend.profileId())
-                        .cookie(AdminTestSession.login(mockMvc, objectMapper)))
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 

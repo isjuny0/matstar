@@ -1,6 +1,7 @@
 package com.matstar.global.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.matstar.auth.admin.filter.AdminCsrfFilter;
 import com.matstar.auth.admin.filter.AdminSessionFilter;
 import com.matstar.auth.token.filter.JwtAuthenticationFilter;
 import com.matstar.global.dto.ResponseDto;
@@ -40,6 +41,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
+            AdminCsrfFilter adminCsrfFilter,
             AdminSessionFilter adminSessionFilter,
             JwtAuthenticationFilter jwtAuthenticationFilter,
             ObjectMapper objectMapper
@@ -55,6 +57,7 @@ public class SecurityConfig {
                                 writeErrorResponse(response, objectMapper, GlobalErrorCode.FORBIDDEN))
                 )
                 .addFilterBefore(adminSessionFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(adminCsrfFilter, AdminSessionFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_REQUEST_MATCHER).permitAll()

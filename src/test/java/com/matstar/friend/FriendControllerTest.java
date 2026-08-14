@@ -160,7 +160,7 @@ class FriendControllerTest {
                 .andExpect(status().isOk());
 
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", accepter.profileId())
-                        .cookie(AdminTestSession.login(mockMvc, objectMapper)))
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
