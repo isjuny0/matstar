@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.http.MediaType.TEXT_HTML;
+import static org.springframework.http.MediaType.valueOf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,6 +32,7 @@ class AdminWebControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(TEXT_HTML))
                 .andExpect(content().string(containsString("맛스타 운영")))
+                .andExpect(content().string(containsString("/admin/favicon.svg")))
                 .andExpect(content().string(containsString("/admin/admin.js")));
     }
 
@@ -47,5 +49,9 @@ class AdminWebControllerTest {
         mockMvc.perform(get("/admin/admin.css"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("--accent")));
+
+        mockMvc.perform(get("/admin/favicon.svg"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(valueOf("image/svg+xml")));
     }
 }
