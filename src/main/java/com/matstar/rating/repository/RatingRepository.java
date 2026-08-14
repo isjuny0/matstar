@@ -17,6 +17,9 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
 
     long deleteByProfileId(Long profileId);
 
+    @Query("select rating.id from RatingEntity rating where rating.profile.id = :profileId")
+    List<Long> findIdsByProfileId(@Param("profileId") Long profileId);
+
     @Query("""
             select rating
             from RatingEntity rating

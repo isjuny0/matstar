@@ -11,10 +11,13 @@ import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import com.matstar.rating.repository.IdempotencyRecordRepository;
 import com.matstar.rating.repository.RatingRepository;
+import com.matstar.report.domain.ReportTargetType;
 import com.matstar.report.repository.ReportRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -39,14 +42,23 @@ public class AccountDeletionService {
         ProfileEntity profile = profileRepository.findByIdForUpdate(profileId)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
 
+        List<Long> ratingIds = ratingRepository.findIdsByProfileId(profileId);
         refreshTokenService.revokeByProfileId(profileId);
         idempotencyRecordRepository.deleteByIdUserId(profileId);
         followRepository.deleteByProfileIdInEitherDirection(profileId);
         blockRepository.deleteByProfileIdInEitherDirection(profileId);
         inviteLinkRepository.deleteByInviterId(profileId);
-        reportRepository.deleteByReporterId(profileId);
+        deleteRelatedReports(profileId, ratingIds);
         ratingRepository.deleteByProfileId(profileId);
         authIdentityRepository.deleteByProfileId(profileId);
         profileRepository.delete(profile);
+    }
+
+    private void deleteRelatedReports(Long profileId, List<Long> ratingIds) {
+        reportRepository.deleteByReporterId(profileId);
+        reportRepository.deleteByTargetTypeAndTargetId(ReportTargetType.USER, profileId);
+        if (!ratingIds.isEmpty()) {
+            reportRepository.deleteByTargetTypeAndTargetIdIn(ReportTargetType.RATING, ratingIds);
+        }
     }
 }
