@@ -489,7 +489,7 @@ Thymeleaf 기반 관리자 신고 운영 화면을 제공한다.
 운영자가 평점을 물리 삭제한다. 신고된 평점 조치에 사용하며, 삭제된 평점은 평점 목록, 식당 상세, 지도 핀, 친구 활동 피드에서 즉시 제외된다.
 
 - 존재하지 않는 평점은 `404 Not Found`를 반환한다.
-- 연결된 신고 레코드는 운영 이력으로 유지한다. 조치 후 신고 상태는 `PATCH /api/admin/reports/{reportId}/status`로 별도 종료한다.
+- 연결된 신고 레코드는 운영 이력으로 유지한다. 신고 조치와 종료 처리는 `PATCH /api/admin/reports/{reportId}/resolve`를 사용한다.
 
 ### `GET /api/admin/reports`
 
@@ -499,14 +499,24 @@ Thymeleaf 기반 관리자 신고 운영 화면을 제공한다.
 
 신고 상세와 대상 스냅샷, 처리 정보를 조회한다.
 
-### `PATCH /api/admin/reports/{reportId}/status`
+### `PATCH /api/admin/reports/{reportId}/resolve`
 
-신고 상태를 변경한다. `PENDING → RESOLVED/DISMISSED`만 허용하며 종료 상태는 다시 변경할 수 없다.
+신고 대상 조치와 종료 상태 변경을 하나의 트랜잭션으로 처리한다.
+
+- `PENDING` 신고만 대상 조치를 수행한다.
+- 이미 종료된 신고의 같은 요청 또는 재시도는 기존 처리 결과를 반환하며 대상에 추가 조치하지 않는다.
+- 대상 조치가 실패하면 신고 상태 변경도 함께 롤백된다.
 
 요청 본문:
 
-- `status`: `RESOLVED`, `DISMISSED`
+- `action`: `SUSPEND_PROFILE`, `DELETE_RATING`, `DISMISS`
 - `resolutionNote?`: 종료 처리 메모
+
+조치 규칙:
+
+- `SUSPEND_PROFILE`: `USER` 신고만 허용하며 계정을 정지한 뒤 `RESOLVED`로 종료한다.
+- `DELETE_RATING`: `RATING` 신고만 허용하며 평점을 삭제한 뒤 `RESOLVED`로 종료한다.
+- `DISMISS`: 대상 조치 없이 `DISMISSED`로 종료한다.
 
 ### `GET /api/admin/prohibited-words`
 
