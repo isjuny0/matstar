@@ -476,6 +476,13 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 사용자 해제.
 
+### `DELETE /api/admin/ratings/{ratingId}`
+
+운영자가 평점을 물리 삭제한다. 신고된 평점 조치에 사용하며, 삭제된 평점은 평점 목록, 식당 상세, 지도 핀, 친구 활동 피드에서 즉시 제외된다.
+
+- 존재하지 않는 평점은 `404 Not Found`를 반환한다.
+- 연결된 신고 레코드는 운영 이력으로 유지한다. 조치 후 신고 상태는 `PATCH /api/admin/reports/{reportId}/status`로 별도 종료한다.
+
 ### `GET /api/admin/reports`
 
 신고 목록을 조회한다. `status` 기본값은 `PENDING`이며, 처리 대기 신고를 오래된 순으로 반환한다. 처리 완료 이력은 `status=RESOLVED` 또는 `status=DISMISSED`를 명시해 조회한다. `limit?`을 지원한다.
