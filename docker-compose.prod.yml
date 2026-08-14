@@ -35,7 +35,8 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "8080:8080"
+      # 외부 요청은 호스트 Nginx가 받고, 앱은 로컬 프록시만 허용한다.
+      - "127.0.0.1:8080:8080"
 
 volumes:
   matstar-postgres-data:
