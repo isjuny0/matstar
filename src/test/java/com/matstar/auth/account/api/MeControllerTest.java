@@ -104,8 +104,10 @@ class MeControllerTest {
                         .header("Authorization", "Bearer " + friend.accessToken()))
                 .andExpect(status().isOk());
 
-        postRating(owner.accessToken(), restaurant.getId(), "rating-account-delete-key");
-        createReport(owner.accessToken(), friend.profileId());
+        Long ownerRatingId = postRating(owner.accessToken(), restaurant.getId(), "rating-account-delete-key");
+        createReport(owner.accessToken(), ReportTargetType.USER, friend.profileId());
+        createReport(friend.accessToken(), ReportTargetType.USER, owner.profileId());
+        createReport(friend.accessToken(), ReportTargetType.RATING, ownerRatingId);
         jdbcTemplate.update(
                 "insert into blocks (blocker_id, blocked_id, created_at) values (?, ?, current_timestamp), (?, ?, current_timestamp)",
                 owner.profileId(), friend.profileId(),
@@ -139,18 +141,23 @@ class MeControllerTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
-    private void postRating(String accessToken, Long restaurantId, String idempotencyKey) throws Exception {
+    private Long postRating(String accessToken, Long restaurantId, String idempotencyKey) throws Exception {
         RatingCreateRequest request = new RatingCreateRequest(restaurantId, BigDecimal.valueOf(4.0), "탈퇴 검증");
-        mockMvc.perform(post("/api/ratings")
+        String responseBody = mockMvc.perform(post("/api/ratings")
                         .header("Authorization", "Bearer " + accessToken)
                         .header("Idempotency-Key", idempotencyKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        return objectMapper.readTree(responseBody).path("content").path("id").asLong();
     }
 
-    private void createReport(String accessToken, Long targetProfileId) throws Exception {
-        ReportCreateRequest request = new ReportCreateRequest(ReportTargetType.USER, targetProfileId, "탈퇴 검증 신고");
+    private void createReport(String accessToken, ReportTargetType targetType, Long targetId) throws Exception {
+        ReportCreateRequest request = new ReportCreateRequest(targetType, targetId, "탈퇴 검증 신고");
         mockMvc.perform(post("/api/reports")
                         .header("Authorization", "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
