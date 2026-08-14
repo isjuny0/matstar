@@ -128,6 +128,21 @@ class AdminRatingControllerTest {
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
+    @Test
+    @DisplayName("관리자 평점 삭제는 양수가 아닌 평점 ID를 거부한다")
+    void deleteRatingRejectsNonPositiveRatingId() throws Exception {
+        // when / then
+        mockMvc.perform(delete("/api/admin/ratings/{ratingId}", 0)
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+
+        mockMvc.perform(delete("/api/admin/ratings/{ratingId}", -1)
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
     private AuthSession login(String externalToken) throws Exception {
         String responseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
