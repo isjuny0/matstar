@@ -440,21 +440,32 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 ## 9. 운영자
 
+관리자 API는 `MATSTAR_ADMIN_SESSION` HttpOnly 세션 쿠키로 인증한다. 관리자 로그인 외의 `/api/admin/**` 요청은 유효한 관리자 세션이 필요하다.
+
+### `POST /api/admin/auth/login`
+
+관리자 이메일과 비밀번호로 로그인하고 관리자 세션 쿠키를 발급한다.
+
+요청 본문 `AdminLoginRequest`:
+
+- `email`
+- `password`
+
+### `POST /api/admin/auth/logout`
+
+현재 관리자 세션을 폐기하고 세션 쿠키를 삭제한다.
+
+### `GET /api/admin/auth/me`
+
+현재 로그인한 관리자 정보를 조회한다.
+
 ### `PATCH /api/admin/profiles/{profileId}/suspend`
 
 사용자 정지.
 
-요청 헤더:
-
-- `X-Admin-Token`
-
 ### `PATCH /api/admin/profiles/{profileId}/activate`
 
 사용자 해제.
-
-요청 헤더:
-
-- `X-Admin-Token`
 
 ### `GET /api/admin/prohibited-words`
 

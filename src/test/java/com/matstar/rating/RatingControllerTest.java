@@ -22,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import com.matstar.support.TestDatabaseCleaner;
+import com.matstar.support.AdminTestSession;
 
 import java.time.Instant;
 import java.sql.Timestamp;
@@ -921,7 +922,7 @@ class RatingControllerTest {
                 """.formatted(restaurant.getId()));
 
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", friend.profileId())
-                        .header("X-Admin-Token", ADMIN_TOKEN))
+                        .cookie(AdminTestSession.login(mockMvc, objectMapper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
@@ -1081,7 +1082,7 @@ class RatingControllerTest {
                 """.formatted(restaurant.getId()));
 
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", friend.profileId())
-                        .header("X-Admin-Token", ADMIN_TOKEN))
+                        .cookie(AdminTestSession.login(mockMvc, objectMapper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 

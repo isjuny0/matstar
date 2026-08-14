@@ -36,7 +36,9 @@ matstar:
     refresh-token-ttl: ${AUTH_REFRESH_TTL:30d}
     apple-client-id: ${APPLE_CLIENT_ID}
   admin:
-    token: ${ADMIN_API_TOKEN}
+    bootstrap-email: ${ADMIN_BOOTSTRAP_EMAIL}
+    bootstrap-password: ${ADMIN_BOOTSTRAP_PASSWORD}
+    session-ttl: ${ADMIN_SESSION_TTL:8h}
 
 kakao:
   local:

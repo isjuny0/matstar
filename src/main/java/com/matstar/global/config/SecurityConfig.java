@@ -1,7 +1,7 @@
 package com.matstar.global.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.matstar.auth.admin.config.AdminTokenFilter;
+import com.matstar.auth.admin.filter.AdminSessionFilter;
 import com.matstar.auth.token.filter.JwtAuthenticationFilter;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.exception.GlobalErrorCode;
@@ -17,6 +17,8 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -30,6 +32,7 @@ public class SecurityConfig {
     private static final RequestMatcher PUBLIC_REQUEST_MATCHER = new OrRequestMatcher(
             new AntPathRequestMatcher("/api/health", HttpMethod.GET.name()),
             new AntPathRequestMatcher("/api/auth/**"),
+            new AntPathRequestMatcher("/api/admin/auth/login", HttpMethod.POST.name()),
             new AntPathRequestMatcher("/actuator/health"),
             new AntPathRequestMatcher("/actuator/info")
     );
@@ -37,7 +40,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            AdminTokenFilter adminTokenFilter,
+            AdminSessionFilter adminSessionFilter,
             JwtAuthenticationFilter jwtAuthenticationFilter,
             ObjectMapper objectMapper
     ) throws Exception {
@@ -51,15 +54,21 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, accessDeniedException) ->
                                 writeErrorResponse(response, objectMapper, GlobalErrorCode.FORBIDDEN))
                 )
-                .addFilterBefore(adminTokenFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(adminSessionFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_REQUEST_MATCHER).permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .build();
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
     }
 
     public static boolean isPublicRequest(HttpServletRequest request) {

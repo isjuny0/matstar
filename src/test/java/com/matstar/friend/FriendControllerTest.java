@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import com.matstar.support.TestDatabaseCleaner;
+import com.matstar.support.AdminTestSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -54,8 +55,6 @@ class FriendControllerTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
-    private static final String ADMIN_TOKEN = "test-admin-token";
 
     @BeforeEach
     void setUp() {
@@ -161,7 +160,7 @@ class FriendControllerTest {
                 .andExpect(status().isOk());
 
         mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", accepter.profileId())
-                        .header("X-Admin-Token", ADMIN_TOKEN))
+                        .cookie(AdminTestSession.login(mockMvc, objectMapper)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"));
 
