@@ -72,13 +72,7 @@ public class ReportNotificationService {
     private String buildBody(ReportCreatedEvent event) {
         StringBuilder body = new StringBuilder();
         body.append("신고 ID: ").append(event.reportId()).append('\n');
-        body.append("신고자 ID: ").append(event.reporterId()).append('\n');
-        body.append("신고자 닉네임: ").append(event.reporterNickname()).append('\n');
-        body.append("대상 타입: ").append(event.targetType()).append('\n');
-        body.append("대상 ID: ").append(event.targetId()).append('\n');
-        body.append("신고 사유: ").append(event.reason()).append('\n');
         body.append("생성 시각: ").append(CREATED_AT_FORMATTER.format(event.createdAt())).append('\n');
-        body.append("대상 스냅샷: ").append(event.targetSnapshot()).append('\n');
         if (reportMailProperties.adminUrl() != null && !reportMailProperties.adminUrl().isBlank()) {
             body.append("관리자 링크: ").append(reportMailProperties.adminUrl()).append("/reports/").append(event.reportId()).append('\n');
         }

@@ -55,12 +55,6 @@ public class ReportService {
             ReportEntity savedReport = reportRepository.saveAndFlush(report);
             applicationEventPublisher.publishEvent(new ReportCreatedEvent(
                     savedReport.getId(),
-                    reporter.getId(),
-                    reporter.getNickname(),
-                    savedReport.getTargetType(),
-                    savedReport.getTargetId(),
-                    savedReport.getReason(),
-                    savedReport.getTargetSnapshot(),
                     savedReport.getCreatedAt()
             ));
         } catch (DataIntegrityViolationException ex) {
