@@ -1,6 +1,7 @@
 package com.matstar.report.entity;
 
 import com.matstar.auth.profile.entity.ProfileEntity;
+import com.matstar.auth.admin.entity.AdminUserEntity;
 import com.matstar.report.domain.ReportStatus;
 import com.matstar.report.domain.ReportTargetType;
 import jakarta.persistence.Column;
@@ -64,6 +65,13 @@ public class ReportEntity {
     @Column(name = "resolved_at")
     private Instant resolvedAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "resolved_by_admin_id")
+    private AdminUserEntity resolvedByAdmin;
+
+    @Column(name = "resolution_note", length = 500)
+    private String resolutionNote;
+
     public ReportEntity(
             ProfileEntity reporter,
             ReportTargetType targetType,
@@ -87,5 +95,25 @@ public class ReportEntity {
         if (createdAt == null) {
             createdAt = Instant.now();
         }
+    }
+
+    public void startReview() {
+        if (status != ReportStatus.PENDING) {
+            throw new IllegalStateException("대기 중인 신고만 검토를 시작할 수 있습니다.");
+        }
+        status = ReportStatus.REVIEWING;
+    }
+
+    public void resolve(ReportStatus status, AdminUserEntity adminUser, String resolutionNote, Instant resolvedAt) {
+        if (this.status != ReportStatus.PENDING && this.status != ReportStatus.REVIEWING) {
+            throw new IllegalStateException("종료된 신고는 변경할 수 없습니다.");
+        }
+        if (status != ReportStatus.RESOLVED && status != ReportStatus.DISMISSED) {
+            throw new IllegalArgumentException("종료 상태만 처리할 수 있습니다.");
+        }
+        this.status = status;
+        this.resolvedByAdmin = adminUser;
+        this.resolutionNote = resolutionNote;
+        this.resolvedAt = resolvedAt;
     }
 }

@@ -476,6 +476,23 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 사용자 해제.
 
+### `GET /api/admin/reports`
+
+신고 목록을 조회한다. `status?`, `limit?`을 지원한다.
+
+### `GET /api/admin/reports/{reportId}`
+
+신고 상세와 대상 스냅샷, 처리 정보를 조회한다.
+
+### `PATCH /api/admin/reports/{reportId}/status`
+
+신고 상태를 변경한다. `PENDING → REVIEWING → RESOLVED/DISMISSED` 순서만 허용하며 종료 상태는 다시 변경할 수 없다.
+
+요청 본문:
+
+- `status`: `REVIEWING`, `RESOLVED`, `DISMISSED`
+- `resolutionNote?`: 종료 처리 메모
+
 ### `GET /api/admin/prohibited-words`
 
 금칙어 전체 목록을 조회한다. 비활성 금칙어도 포함한다.
