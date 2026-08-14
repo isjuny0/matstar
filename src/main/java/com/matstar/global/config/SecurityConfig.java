@@ -34,6 +34,7 @@ public class SecurityConfig {
             new AntPathRequestMatcher("/api/health", HttpMethod.GET.name()),
             new AntPathRequestMatcher("/api/auth/**"),
             new AntPathRequestMatcher("/api/admin/auth/login", HttpMethod.POST.name()),
+            new AntPathRequestMatcher("/admin/**"),
             new AntPathRequestMatcher("/actuator/health"),
             new AntPathRequestMatcher("/actuator/info")
     );
