@@ -444,6 +444,14 @@ Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한�
 
 `POST`, `PUT`, `PATCH`, `DELETE` 요청은 세션 쿠키와 함께 로그인 응답의 `csrfToken`을 `X-CSRF-Token` 헤더로 전달해야 한다. `GET`과 로그인 요청은 CSRF 토큰 검증 대상이 아니다.
 
+### `GET /admin`
+
+Thymeleaf 기반 관리자 신고 운영 화면을 제공한다.
+
+- 관리자 화면 셸은 공개 경로이며, 신고·사용자·평점 데이터는 관리자 API를 통해서만 조회한다.
+- 로그인 후 받은 `csrfToken`은 브라우저 탭의 `sessionStorage`에 보관하고 상태 변경 요청에 사용한다.
+- 운영 배포에서는 `admin.matstar.kr`을 Spring Boot 애플리케이션으로 프록시한다.
+
 ### `POST /api/admin/auth/login`
 
 관리자 이메일과 비밀번호로 로그인하고 관리자 세션 쿠키를 발급한다.
