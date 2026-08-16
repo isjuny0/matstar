@@ -117,9 +117,13 @@ input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px
 
 .report-layout { display: grid; grid-template-columns: minmax(18rem, .8fr) minmax(26rem, 1.2fr); gap: 1rem; }
 .report-list-panel, .report-detail-panel { min-height: 35rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--panel); box-shadow: var(--shadow); }
-.panel-heading { display: flex; align-items: center; justify-content: space-between; padding: .25rem .2rem 1rem; }
+.panel-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; padding: .25rem .2rem 1rem; }
 .panel-heading h2 { margin: 0; }
 .count-badge { min-width: 1.7rem; padding: .22rem .45rem; border-radius: 999px; color: var(--accent-dark); background: #fff0e7; text-align: center; font-size: .8rem; font-weight: 800; }
+.report-status-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
+.report-status-tab { padding: .38rem .58rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: var(--panel); font-size: .75rem; font-weight: 750; }
+.report-status-tab:hover { color: var(--ink); border-color: #d3cec6; background: #faf8f5; }
+.report-status-tab.is-selected { border-color: #ffc7ab; color: var(--accent-dark); background: #fff0e7; }
 .report-list { display: grid; gap: .55rem; }
 .report-row { display: grid; gap: .28rem; width: 100%; padding: .95rem; border: 1px solid transparent; border-radius: .85rem; color: inherit; background: transparent; text-align: left; }
 .report-row:hover { background: #faf8f5; }
