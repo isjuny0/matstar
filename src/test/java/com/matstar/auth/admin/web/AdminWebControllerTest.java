@@ -50,6 +50,8 @@ class AdminWebControllerTest {
                 .andExpect(content().string(containsString("function hideError")))
                 .andExpect(content().string(containsString("selectedReportStatus")))
                 .andExpect(content().string(containsString("function selectReportStatus")))
+                .andExpect(content().string(containsString("reportDetailRequestVersion")))
+                .andExpect(content().string(containsString("function invalidateReportDetail")))
                 .andExpect(content().string(containsString("resolvedByAdminId")))
                 .andExpect(content().string(containsString("resolutionNote")));
 

@@ -5,7 +5,9 @@ const state = {
     selectedReportId: null,
     selectedReportStatus: "PENDING",
     reports: [],
-    isProcessing: false
+    isProcessing: false,
+    reportListRequestVersion: 0,
+    reportDetailRequestVersion: 0
 };
 
 const loginScreen = document.querySelector("#login-screen");
@@ -75,20 +77,27 @@ async function logout() {
 }
 
 async function loadReports() {
+    const requestVersion = ++state.reportListRequestVersion;
+    const requestedStatus = state.selectedReportStatus;
     hideError(consoleError);
     try {
-        const reports = await request(`/api/admin/reports?status=${state.selectedReportStatus}&limit=50`);
+        const reports = await request(`/api/admin/reports?status=${requestedStatus}&limit=50`);
+        if (requestVersion !== state.reportListRequestVersion || requestedStatus !== state.selectedReportStatus) {
+            return;
+        }
+
         state.reports = reports;
         renderReportList();
 
         if (state.selectedReportId !== null && reports.some((report) => report.id === state.selectedReportId)) {
             await loadReportDetail(state.selectedReportId);
         } else {
-            state.selectedReportId = null;
-            renderEmptyDetail();
+            invalidateReportDetail();
         }
     } catch (error) {
-        showError(consoleError, error.message);
+        if (requestVersion === state.reportListRequestVersion && requestedStatus === state.selectedReportStatus) {
+            showError(consoleError, error.message);
+        }
     }
 }
 
@@ -132,14 +141,26 @@ async function loadReportDetail(reportId) {
     if (state.isProcessing) {
         return;
     }
+    const requestVersion = ++state.reportDetailRequestVersion;
+    const requestedStatus = state.selectedReportStatus;
     hideError(consoleError);
     try {
         const report = await request(`/api/admin/reports/${reportId}`);
+        if (
+                requestVersion !== state.reportDetailRequestVersion
+                || requestedStatus !== state.selectedReportStatus
+                || report.status !== requestedStatus
+        ) {
+            return;
+        }
+
         state.selectedReportId = report.id;
         renderReportList();
         renderReportDetail(report);
     } catch (error) {
-        showError(consoleError, error.message);
+        if (requestVersion === state.reportDetailRequestVersion && requestedStatus === state.selectedReportStatus) {
+            showError(consoleError, error.message);
+        }
     }
 }
 
@@ -232,7 +253,7 @@ async function performAction(action) {
     hideError(consoleError);
     try {
         await action(resolutionNote);
-        state.selectedReportId = null;
+        invalidateReportDetail();
         await loadReports();
     } catch (error) {
         showError(consoleError, error.message);
@@ -266,7 +287,7 @@ function selectReportStatus(event) {
     }
 
     state.selectedReportStatus = status;
-    state.selectedReportId = null;
+    invalidateReportDetail();
     reportStatusTabs.forEach((tab) => {
         const isSelected = tab.dataset.reportStatus === status;
         tab.classList.toggle("is-selected", isSelected);
@@ -310,8 +331,7 @@ function showConsole(admin) {
 function showLogin() {
     consoleScreen.hidden = true;
     loginScreen.hidden = false;
-    state.selectedReportId = null;
-    renderEmptyDetail();
+    invalidateReportDetail();
 }
 
 function clearSession() {
@@ -327,6 +347,12 @@ function showError(element, message) {
 function hideError(element) {
     element.textContent = "";
     element.hidden = true;
+}
+
+function invalidateReportDetail() {
+    state.selectedReportId = null;
+    state.reportDetailRequestVersion += 1;
+    renderEmptyDetail();
 }
 
 function renderEmptyDetail() {
