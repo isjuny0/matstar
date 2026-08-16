@@ -33,6 +33,9 @@ class AdminWebControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(TEXT_HTML))
                 .andExpect(content().string(containsString("맛스타 운영")))
                 .andExpect(content().string(containsString("/admin/favicon.svg")))
+                .andExpect(content().string(containsString("data-report-status=\"PENDING\"")))
+                .andExpect(content().string(containsString("data-report-status=\"RESOLVED\"")))
+                .andExpect(content().string(containsString("data-report-status=\"DISMISSED\"")))
                 .andExpect(content().string(containsString("/admin/admin.js")));
     }
 
@@ -44,12 +47,17 @@ class AdminWebControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("CSRF_TOKEN_STORAGE_KEY")))
                 .andExpect(content().string(containsString("function showError")))
-                .andExpect(content().string(containsString("function hideError")));
+                .andExpect(content().string(containsString("function hideError")))
+                .andExpect(content().string(containsString("selectedReportStatus")))
+                .andExpect(content().string(containsString("function selectReportStatus")))
+                .andExpect(content().string(containsString("resolvedByAdminId")))
+                .andExpect(content().string(containsString("resolutionNote")));
 
         mockMvc.perform(get("/admin/admin.css"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("--accent")))
-                .andExpect(content().string(containsString("[hidden] { display: none !important; }")));
+                .andExpect(content().string(containsString("[hidden] { display: none !important; }")))
+                .andExpect(content().string(containsString(".report-status-tabs")));
 
         mockMvc.perform(get("/admin/favicon.svg"))
                 .andExpect(status().isOk())

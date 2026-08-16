@@ -3,6 +3,7 @@ const CSRF_TOKEN_STORAGE_KEY = "matstar.admin.csrf-token";
 const state = {
     csrfToken: sessionStorage.getItem(CSRF_TOKEN_STORAGE_KEY),
     selectedReportId: null,
+    selectedReportStatus: "PENDING",
     reports: [],
     isProcessing: false
 };
@@ -15,11 +16,14 @@ const consoleError = document.querySelector("#console-error");
 const reportList = document.querySelector("#report-list");
 const reportDetail = document.querySelector("#report-detail");
 const reportCount = document.querySelector("#report-count");
+const reportListTitle = document.querySelector("#report-list-title");
+const reportStatusTabs = document.querySelectorAll(".report-status-tab");
 
 document.addEventListener("DOMContentLoaded", () => {
     loginForm.addEventListener("submit", login);
     document.querySelector("#logout-button").addEventListener("click", logout);
     document.querySelector("#refresh-button").addEventListener("click", loadReports);
+    reportStatusTabs.forEach((tab) => tab.addEventListener("click", selectReportStatus));
 
     if (state.csrfToken) {
         restoreSession();
@@ -73,7 +77,7 @@ async function logout() {
 async function loadReports() {
     hideError(consoleError);
     try {
-        const reports = await request("/api/admin/reports?limit=50");
+        const reports = await request(`/api/admin/reports?status=${state.selectedReportStatus}&limit=50`);
         state.reports = reports;
         renderReportList();
 
@@ -89,13 +93,14 @@ async function loadReports() {
 }
 
 function renderReportList() {
+    reportListTitle.textContent = reportStatusLabel(state.selectedReportStatus);
     reportCount.textContent = String(state.reports.length);
     reportList.replaceChildren();
 
     if (state.reports.length === 0) {
         const empty = document.createElement("p");
         empty.className = "list-empty";
-        empty.textContent = "처리 대기 신고가 없습니다.";
+        empty.textContent = `${reportStatusLabel(state.selectedReportStatus)} 신고가 없습니다.`;
         reportList.append(empty);
         return;
     }
@@ -151,32 +156,50 @@ function renderReportDetail(report) {
     appendDefinition(summary, "신고 사유", report.reason);
     appendDefinition(summary, "접수 시각", formatDate(report.createdAt));
 
+    const detailElements = [heading, summary];
+    if (report.status !== "PENDING") {
+        const resolutionTitle = document.createElement("h3");
+        resolutionTitle.textContent = "처리 정보";
+
+        const resolution = document.createElement("dl");
+        resolution.className = "detail-summary";
+        appendDefinition(resolution, "처리 상태", reportStatusLabel(report.status));
+        appendDefinition(resolution, "조치 운영자", report.resolvedByAdminId ? `운영자 #${report.resolvedByAdminId}` : "기록 없음");
+        appendDefinition(resolution, "처리 시각", report.resolvedAt ? formatDate(report.resolvedAt) : "기록 없음");
+        appendDefinition(resolution, "처리 메모", report.resolutionNote || "메모 없음");
+        detailElements.push(resolutionTitle, resolution);
+    }
+
     const snapshotTitle = document.createElement("h3");
     snapshotTitle.textContent = "대상 스냅샷";
     const snapshot = document.createElement("pre");
     snapshot.className = "snapshot";
     snapshot.textContent = formatSnapshot(report.targetSnapshot);
 
-    const noteLabel = document.createElement("label");
-    noteLabel.className = "resolution-note";
-    noteLabel.innerHTML = "<span>처리 메모</span>";
-    const note = document.createElement("textarea");
-    note.id = "resolution-note";
-    note.maxLength = 500;
-    note.placeholder = "조치 또는 기각 사유를 남깁니다. (선택)";
-    note.disabled = state.isProcessing;
-    noteLabel.append(note);
+    detailElements.push(snapshotTitle, snapshot);
+    if (report.status === "PENDING") {
+        const noteLabel = document.createElement("label");
+        noteLabel.className = "resolution-note";
+        noteLabel.innerHTML = "<span>처리 메모</span>";
+        const note = document.createElement("textarea");
+        note.id = "resolution-note";
+        note.maxLength = 500;
+        note.placeholder = "조치 또는 기각 사유를 남깁니다. (선택)";
+        note.disabled = state.isProcessing;
+        noteLabel.append(note);
 
-    const actions = document.createElement("div");
-    actions.className = "report-actions";
-    if (report.targetType === "USER") {
-        actions.append(createActionButton("계정 정지 후 종료", "button-danger", () => suspendProfileAndResolve(report)));
-    } else if (report.targetType === "RATING") {
-        actions.append(createActionButton("평점 삭제 후 종료", "button-danger", () => deleteRatingAndResolve(report)));
+        const actions = document.createElement("div");
+        actions.className = "report-actions";
+        if (report.targetType === "USER") {
+            actions.append(createActionButton("계정 정지 후 종료", "button-danger", () => suspendProfileAndResolve(report)));
+        } else if (report.targetType === "RATING") {
+            actions.append(createActionButton("평점 삭제 후 종료", "button-danger", () => deleteRatingAndResolve(report)));
+        }
+        actions.append(createActionButton("신고 기각", "button-secondary", () => dismissReport(report)));
+        detailElements.push(noteLabel, actions);
     }
-    actions.append(createActionButton("신고 기각", "button-secondary", () => dismissReport(report)));
 
-    reportDetail.append(heading, summary, snapshotTitle, snapshot, noteLabel, actions);
+    reportDetail.append(...detailElements);
 }
 
 async function suspendProfileAndResolve(report) {
@@ -231,9 +254,25 @@ function resolveReport(report, action, resolutionNote) {
 function setProcessing(isProcessing) {
     state.isProcessing = isProcessing;
     document.querySelector("#refresh-button").disabled = isProcessing;
-    document.querySelectorAll(".report-row, .report-actions .button").forEach((button) => {
+    document.querySelectorAll(".report-status-tab, .report-row, .report-actions .button").forEach((button) => {
         button.disabled = isProcessing;
     });
+}
+
+function selectReportStatus(event) {
+    const status = event.currentTarget.dataset.reportStatus;
+    if (state.isProcessing || status === state.selectedReportStatus) {
+        return;
+    }
+
+    state.selectedReportStatus = status;
+    state.selectedReportId = null;
+    reportStatusTabs.forEach((tab) => {
+        const isSelected = tab.dataset.reportStatus === status;
+        tab.classList.toggle("is-selected", isSelected);
+        tab.setAttribute("aria-pressed", String(isSelected));
+    });
+    loadReports();
 }
 
 async function request(path, options = {}) {
@@ -333,4 +372,14 @@ function formatDate(value) {
 
 function targetLabel(targetType) {
     return targetType === "USER" ? "사용자 신고" : "평점 신고";
+}
+
+function reportStatusLabel(status) {
+    if (status === "RESOLVED") {
+        return "처리 완료";
+    }
+    if (status === "DISMISSED") {
+        return "기각";
+    }
+    return "처리 대기";
 }
