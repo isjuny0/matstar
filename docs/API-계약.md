@@ -23,11 +23,14 @@
 
 로그인 요청 본문:
 
-- `provider`: `KAKAO`
-- `externalToken`: 외부 로그인 토큰
-- `nickname`은 받지 않는다. 카카오 제공 닉네임을 그대로 사용한다.
+- `provider`: `KAKAO` 또는 `APPLE`
+- `externalToken`: 카카오 access token 또는 Apple identity token
+- `appleDisplayName`: Apple 최초 로그인에서만 선택적으로 전달하는 표시명, 최대 30자
 
-Sign in with Apple은 Apple Developer 가입 후 별도 계약으로 추가한다.
+- 카카오 로그인은 카카오 사용자 정보의 닉네임을 그대로 사용한다.
+- Apple 로그인은 Apple JWKS 서명, issuer, audience, 만료 시간을 검증하고 `sub`를 계정 식별자로 사용한다.
+- Apple은 이름을 항상 제공하지 않으므로 신규 Apple 프로필은 `appleDisplayName`이 없으면 `Apple 사용자`를 닉네임으로 사용한다.
+- 기존 Apple 계정 재로그인에서는 `appleDisplayName`으로 닉네임을 변경하지 않는다.
 
 응답:
 
