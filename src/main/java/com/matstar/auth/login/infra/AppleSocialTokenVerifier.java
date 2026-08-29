@@ -6,6 +6,7 @@ import com.matstar.auth.login.domain.SocialTokenVerifier;
 import com.matstar.auth.token.config.AuthProperties;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -29,6 +30,7 @@ public class AppleSocialTokenVerifier implements SocialTokenVerifier {
     private final AuthProperties authProperties;
     private final JwtDecoder jwtDecoder;
 
+    @Autowired
     public AppleSocialTokenVerifier(AuthProperties authProperties) {
         this(authProperties, buildDecoder(authProperties.appleClientId()));
     }
