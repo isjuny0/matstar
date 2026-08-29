@@ -30,8 +30,12 @@ public class AppleSocialTokenVerifier implements SocialTokenVerifier {
     private final JwtDecoder jwtDecoder;
 
     public AppleSocialTokenVerifier(AuthProperties authProperties) {
+        this(authProperties, buildDecoder(authProperties.appleClientId()));
+    }
+
+    AppleSocialTokenVerifier(AuthProperties authProperties, JwtDecoder jwtDecoder) {
         this.authProperties = authProperties;
-        this.jwtDecoder = buildDecoder(authProperties.appleClientId());
+        this.jwtDecoder = jwtDecoder;
     }
 
     @Override
@@ -52,13 +56,16 @@ public class AppleSocialTokenVerifier implements SocialTokenVerifier {
         try {
             Jwt jwt = jwtDecoder.decode(externalToken);
             String subject = jwt.getSubject();
+            if (subject == null || subject.isBlank()) {
+                throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
+            }
             return new SocialPrincipal(subject, null, null);
         } catch (JwtException ex) {
             throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
         }
     }
 
-    private JwtDecoder buildDecoder(String audience) {
+    private static JwtDecoder buildDecoder(String audience) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(APPLE_JWKS_URI).build();
         OAuth2TokenValidator<Jwt> validator = new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer("https://appleid.apple.com"),
@@ -70,7 +77,7 @@ public class AppleSocialTokenVerifier implements SocialTokenVerifier {
         return decoder;
     }
 
-    private OAuth2TokenValidatorResult validateAudience(Jwt jwt, String audience) {
+    private static OAuth2TokenValidatorResult validateAudience(Jwt jwt, String audience) {
         List<String> tokenAudience = jwt.getAudience();
         if (tokenAudience.contains(audience)) {
             return OAuth2TokenValidatorResult.success();

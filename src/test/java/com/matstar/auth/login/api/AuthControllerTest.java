@@ -105,6 +105,55 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("Apple 로그인은 최초 표시명으로 프로필을 생성하고 재로그인에 재사용한다")
+    void appleLoginCreatesAndReusesProfile() throws Exception {
+        // given
+        SocialLoginRequest firstRequest = new SocialLoginRequest(
+                AuthProvider.APPLE,
+                "apple-token-123",
+                "Apple 사용자"
+        );
+        SocialLoginRequest repeatedRequest = new SocialLoginRequest(AuthProvider.APPLE, "apple-token-123");
+
+        // when
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(firstRequest)))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.createdProfile").value(true))
+                .andExpect(jsonPath("$.content.profile.nickname").value("Apple 사용자"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(repeatedRequest)))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.createdProfile").value(false))
+                .andExpect(jsonPath("$.content.profile.nickname").value("Apple 사용자"));
+
+        assertThat(profileRepository.count()).isEqualTo(1);
+        assertThat(authIdentityRepository.findAll())
+                .singleElement()
+                .satisfies(identity -> assertThat(identity.getProvider()).isEqualTo(AuthProvider.APPLE.name()));
+    }
+
+    @Test
+    @DisplayName("Apple 표시명이 없으면 기본 닉네임으로 프로필을 생성한다")
+    void appleLoginCreatesProfileWithFallbackNickname() throws Exception {
+        // given
+        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.APPLE, "apple-token-fallback");
+
+        // when / then
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.createdProfile").value(true))
+                .andExpect(jsonPath("$.content.profile.nickname").value("Apple 사용자"));
+    }
+
+    @Test
     @DisplayName("provider가 없으면 요청을 거부한다")
     void loginRejectsMissingProvider() throws Exception {
         // given
