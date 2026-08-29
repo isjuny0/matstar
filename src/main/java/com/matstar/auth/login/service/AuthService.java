@@ -38,13 +38,17 @@ public class AuthService {
     }
 
     public AuthLoginResponse login(AuthProvider provider, String externalToken) {
+        return login(provider, externalToken, null);
+    }
+
+    public AuthLoginResponse login(AuthProvider provider, String externalToken, String appleDisplayName) {
         SocialTokenVerifier verifier = tokenVerifiers.get(provider);
         if (verifier == null) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
 
         SocialPrincipal principal = verifier.verify(externalToken);
-        IdentityResult identityResult = loadOrCreateIdentity(provider, principal);
+        IdentityResult identityResult = loadOrCreateIdentity(provider, principal, appleDisplayName);
 
         ProfileEntity profile = identityResult.identity().getProfile();
         if (!profile.isActive()) {
@@ -53,14 +57,18 @@ public class AuthService {
         return refreshTokenService.issueLoginResponse(profile, provider, identityResult.createdProfile());
     }
 
-    private IdentityResult loadOrCreateIdentity(AuthProvider provider, SocialPrincipal principal) {
+    private IdentityResult loadOrCreateIdentity(
+            AuthProvider provider,
+            SocialPrincipal principal,
+            String appleDisplayName
+    ) {
         return authIdentityService.findByProviderAndProviderSubject(provider.name(), principal.subject())
                 .map(identity -> new IdentityResult(identity, false))
-                .orElseGet(() -> createIdentity(provider, principal));
+                .orElseGet(() -> createIdentity(provider, principal, appleDisplayName));
     }
 
-    private IdentityResult createIdentity(AuthProvider provider, SocialPrincipal principal) {
-        String nickname = resolveNickname(principal);
+    private IdentityResult createIdentity(AuthProvider provider, SocialPrincipal principal, String appleDisplayName) {
+        String nickname = resolveNickname(provider, principal, appleDisplayName);
         ProfileEntity profile = new ProfileEntity(
                 nickname,
                 principal.avatarUrl(),
@@ -83,10 +91,17 @@ public class AuthService {
         }
     }
 
-    private String resolveNickname(SocialPrincipal principal) {
+    private String resolveNickname(AuthProvider provider, SocialPrincipal principal, String appleDisplayName) {
         String providerNickname = principal.nickname();
         if (providerNickname != null && !providerNickname.isBlank()) {
             return providerNickname.trim();
+        }
+
+        if (provider == AuthProvider.APPLE) {
+            if (appleDisplayName != null && !appleDisplayName.isBlank()) {
+                return appleDisplayName.trim();
+            }
+            return "Apple 사용자";
         }
 
         throw new ApiException(GlobalErrorCode.BAD_REQUEST);
