@@ -169,6 +169,29 @@ class MeControllerTest {
         assertThat(localAppleTokenClient.revokedRefreshTokens()).containsExactly("apple-refresh-delete");
     }
 
+    @Test
+    @DisplayName("손상된 Apple refresh token이 있어도 계정 탈퇴를 완료한다")
+    void deleteAppleAccountCompletesWhenRefreshTokenDecryptionFails() throws Exception {
+        // given
+        AuthSession owner = loginAppleAndGetSession("apple-token-corrupted", "apple-code-corrupted", "Apple 사용자");
+        jdbcTemplate.update(
+                "update apple_refresh_tokens set encrypted_refresh_token = ? where profile_id = ?",
+                "corrupted-refresh-token",
+                owner.profileId()
+        );
+
+        // when
+        mockMvc.perform(delete("/api/me")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(profileRepository.findById(owner.profileId())).isEmpty();
+        assertThat(appleRefreshTokenRepository.count()).isZero();
+        assertThat(localAppleTokenClient.revokedRefreshTokens()).isEmpty();
+    }
+
     private Long postRating(String accessToken, Long restaurantId, String idempotencyKey) throws Exception {
         RatingCreateRequest request = new RatingCreateRequest(restaurantId, BigDecimal.valueOf(4.0), "탈퇴 검증");
         String responseBody = mockMvc.perform(post("/api/ratings")

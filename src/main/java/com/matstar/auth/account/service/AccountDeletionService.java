@@ -48,7 +48,7 @@ public class AccountDeletionService {
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
 
         List<Long> ratingIds = ratingRepository.findIdsByProfileId(profileId);
-        String appleRefreshToken = appleAuthorizationService.loadRefreshToken(profileId).orElse(null);
+        String appleRefreshToken = appleAuthorizationService.loadRefreshTokenForRevocation(profileId).orElse(null);
         refreshTokenService.revokeByProfileId(profileId);
         idempotencyRecordRepository.deleteByIdUserId(profileId);
         followRepository.deleteByProfileIdInEitherDirection(profileId);
