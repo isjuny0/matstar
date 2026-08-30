@@ -26,7 +26,12 @@ public class AuthController {
     public ResponseDto<AuthLoginResponse> login(@Valid @RequestBody SocialLoginRequest request) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
-                authService.login(request.provider(), request.externalToken(), request.appleDisplayName())
+                authService.login(
+                        request.provider(),
+                        request.externalToken(),
+                        request.appleDisplayName(),
+                        request.appleAuthorizationCode()
+                )
         );
     }
 

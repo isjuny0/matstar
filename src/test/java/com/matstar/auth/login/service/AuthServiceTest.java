@@ -47,12 +47,20 @@ class AuthServiceTest {
     @Mock
     private RefreshTokenService refreshTokenService;
 
+    @Mock
+    private AppleAuthorizationService appleAuthorizationService;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         when(kakaoTokenVerifier.provider()).thenReturn(AuthProvider.KAKAO);
-        authService = new AuthService(List.of(kakaoTokenVerifier), authIdentityService, refreshTokenService);
+        authService = new AuthService(
+                List.of(kakaoTokenVerifier),
+                authIdentityService,
+                refreshTokenService,
+                appleAuthorizationService
+        );
         ReflectionTestUtils.invokeMethod(authService, "initializeTokenVerifiers");
     }
 

@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.token.api.RefreshTokenRequest;
 import com.matstar.auth.login.dto.SocialLoginRequest;
 import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.login.infra.LocalAppleTokenClient;
+import com.matstar.auth.login.repository.AppleRefreshTokenRepository;
 import com.matstar.auth.identity.repository.AuthIdentityRepository;
 import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.friend.repository.FollowRepository;
@@ -76,11 +78,18 @@ class MeControllerTest {
     private RestaurantRepository restaurantRepository;
 
     @Autowired
+    private AppleRefreshTokenRepository appleRefreshTokenRepository;
+
+    @Autowired
+    private LocalAppleTokenClient localAppleTokenClient;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void setUp() {
         TestDatabaseCleaner.clean(jdbcTemplate);
+        localAppleTokenClient.clear();
     }
 
     @Test
@@ -141,6 +150,48 @@ class MeControllerTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
+    @Test
+    @DisplayName("Apple 계정을 탈퇴하면 Apple refresh token을 삭제하고 인증 철회를 요청한다")
+    void deleteAppleAccountRevokesAppleAuthorization() throws Exception {
+        // given
+        AuthSession owner = loginAppleAndGetSession("apple-token-delete", "apple-code-delete", "Apple 사용자");
+
+        assertThat(appleRefreshTokenRepository.count()).isEqualTo(1);
+
+        // when
+        mockMvc.perform(delete("/api/me")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(appleRefreshTokenRepository.count()).isZero();
+        assertThat(localAppleTokenClient.revokedRefreshTokens()).containsExactly("apple-refresh-delete");
+    }
+
+    @Test
+    @DisplayName("손상된 Apple refresh token이 있어도 계정 탈퇴를 완료한다")
+    void deleteAppleAccountCompletesWhenRefreshTokenDecryptionFails() throws Exception {
+        // given
+        AuthSession owner = loginAppleAndGetSession("apple-token-corrupted", "apple-code-corrupted", "Apple 사용자");
+        jdbcTemplate.update(
+                "update apple_refresh_tokens set encrypted_refresh_token = ? where profile_id = ?",
+                "corrupted-refresh-token",
+                owner.profileId()
+        );
+
+        // when
+        mockMvc.perform(delete("/api/me")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(profileRepository.findById(owner.profileId())).isEmpty();
+        assertThat(appleRefreshTokenRepository.count()).isZero();
+        assertThat(localAppleTokenClient.revokedRefreshTokens()).isEmpty();
+    }
+
     private Long postRating(String accessToken, Long restaurantId, String idempotencyKey) throws Exception {
         RatingCreateRequest request = new RatingCreateRequest(restaurantId, BigDecimal.valueOf(4.0), "탈퇴 검증");
         String responseBody = mockMvc.perform(post("/api/ratings")
@@ -182,6 +233,21 @@ class MeControllerTest {
     private AuthSession loginAndGetSession(String externalToken) throws Exception {
         SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken);
 
+        return loginAndGetSession(request);
+    }
+
+    private AuthSession loginAppleAndGetSession(String externalToken, String authorizationCode, String displayName) throws Exception {
+        SocialLoginRequest request = new SocialLoginRequest(
+                AuthProvider.APPLE,
+                externalToken,
+                displayName,
+                authorizationCode
+        );
+
+        return loginAndGetSession(request);
+    }
+
+    private AuthSession loginAndGetSession(SocialLoginRequest request) throws Exception {
         String responseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))

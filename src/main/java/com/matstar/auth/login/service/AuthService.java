@@ -2,6 +2,7 @@ package com.matstar.auth.login.service;
 
 import com.matstar.auth.login.dto.AuthLoginResponse;
 import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.login.domain.AppleTokenExchangeResult;
 import com.matstar.auth.login.domain.SocialPrincipal;
 import com.matstar.auth.login.domain.SocialTokenVerifier;
 import com.matstar.auth.identity.service.AuthIdentityService;
@@ -19,6 +20,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +29,7 @@ public class AuthService {
     private final List<SocialTokenVerifier> socialTokenVerifiers;
     private final AuthIdentityService authIdentityService;
     private final RefreshTokenService refreshTokenService;
+    private final AppleAuthorizationService appleAuthorizationService;
     private Map<AuthProvider, SocialTokenVerifier> tokenVerifiers;
 
     @PostConstruct
@@ -38,37 +41,101 @@ public class AuthService {
     }
 
     public AuthLoginResponse login(AuthProvider provider, String externalToken) {
-        return login(provider, externalToken, null);
+        return login(provider, externalToken, null, null);
     }
 
     public AuthLoginResponse login(AuthProvider provider, String externalToken, String appleDisplayName) {
+        return login(provider, externalToken, appleDisplayName, null);
+    }
+
+    public AuthLoginResponse login(
+            AuthProvider provider,
+            String externalToken,
+            String appleDisplayName,
+            String appleAuthorizationCode
+    ) {
         SocialTokenVerifier verifier = tokenVerifiers.get(provider);
         if (verifier == null) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
 
         SocialPrincipal principal = verifier.verify(externalToken);
-        IdentityResult identityResult = loadOrCreateIdentity(provider, principal, appleDisplayName);
+        LoginIdentityResult loginIdentityResult = loadOrCreateIdentity(
+                provider,
+                verifier,
+                principal,
+                appleDisplayName,
+                appleAuthorizationCode
+        );
 
-        ProfileEntity profile = identityResult.identity().getProfile();
+        ProfileEntity profile = loginIdentityResult.identity().getProfile();
         if (!profile.isActive()) {
             throw new ApiException(GlobalErrorCode.FORBIDDEN);
         }
-        return refreshTokenService.issueLoginResponse(profile, provider, identityResult.createdProfile());
+        if (loginIdentityResult.appleRefreshToken() != null) {
+            appleAuthorizationService.storeRefreshToken(profile.getId(), loginIdentityResult.appleRefreshToken());
+        }
+        return refreshTokenService.issueLoginResponse(profile, provider, loginIdentityResult.createdProfile());
     }
 
-    private IdentityResult loadOrCreateIdentity(
+    private LoginIdentityResult loadOrCreateIdentity(
             AuthProvider provider,
+            SocialTokenVerifier verifier,
             SocialPrincipal principal,
-            String appleDisplayName
+            String appleDisplayName,
+            String appleAuthorizationCode
     ) {
-        return authIdentityService.findByProviderAndProviderSubject(provider.name(), principal.subject())
-                .map(identity -> new IdentityResult(identity, false))
-                .orElseGet(() -> createIdentity(provider, principal, appleDisplayName));
+        Optional<AuthIdentityEntity> existingIdentity = authIdentityService.findByProviderAndProviderSubject(
+                provider.name(),
+                principal.subject()
+        );
+        if (existingIdentity.isPresent()) {
+            return new LoginIdentityResult(
+                    existingIdentity.get(),
+                    false,
+                    exchangeAppleRefreshToken(
+                            provider,
+                            verifier,
+                            principal,
+                            appleAuthorizationCode,
+                            existingIdentity.get().getProfile().getId()
+                    )
+            );
+        }
+
+        String nickname = resolveNickname(provider, principal, appleDisplayName);
+        String appleRefreshToken = exchangeAppleRefreshToken(provider, verifier, principal, appleAuthorizationCode, null);
+        IdentityResult identityResult = createIdentity(provider, principal, nickname);
+        return new LoginIdentityResult(identityResult.identity(), identityResult.createdProfile(), appleRefreshToken);
     }
 
-    private IdentityResult createIdentity(AuthProvider provider, SocialPrincipal principal, String appleDisplayName) {
-        String nickname = resolveNickname(provider, principal, appleDisplayName);
+    private String exchangeAppleRefreshToken(
+            AuthProvider provider,
+            SocialTokenVerifier verifier,
+            SocialPrincipal verifiedPrincipal,
+            String appleAuthorizationCode,
+            Long profileId
+    ) {
+        if (provider != AuthProvider.APPLE || appleAuthorizationCode == null || appleAuthorizationCode.isBlank()) {
+            return null;
+        }
+        if (profileId != null && appleAuthorizationService.hasStoredRefreshToken(profileId)) {
+            return null;
+        }
+
+        AppleTokenExchangeResult exchangeResult = appleAuthorizationService.exchangeAuthorizationCode(appleAuthorizationCode);
+        if (exchangeResult == null) {
+            return null;
+        }
+
+        SocialPrincipal exchangedPrincipal = verifier.verify(exchangeResult.identityToken());
+        if (!verifiedPrincipal.subject().equals(exchangedPrincipal.subject())) {
+            throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
+        }
+        return exchangeResult.refreshToken();
+    }
+
+    private IdentityResult createIdentity(AuthProvider provider, SocialPrincipal principal, String nickname) {
         ProfileEntity profile = new ProfileEntity(
                 nickname,
                 principal.avatarUrl(),
@@ -101,12 +168,19 @@ public class AuthService {
             if (appleDisplayName != null && !appleDisplayName.isBlank()) {
                 return appleDisplayName.trim();
             }
-            return "Apple 사용자";
+            throw new ApiException(GlobalErrorCode.APPLE_DISPLAY_NAME_REQUIRED);
         }
 
         throw new ApiException(GlobalErrorCode.BAD_REQUEST);
     }
 
     private record IdentityResult(AuthIdentityEntity identity, boolean createdProfile) {
+    }
+
+    private record LoginIdentityResult(
+            AuthIdentityEntity identity,
+            boolean createdProfile,
+            String appleRefreshToken
+    ) {
     }
 }
