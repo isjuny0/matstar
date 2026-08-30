@@ -12,6 +12,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -43,6 +44,7 @@ public class AppleTokenClientImpl implements AppleTokenClient {
     private final AuthProperties authProperties;
     private final RestClient restClient;
 
+    @Autowired
     public AppleTokenClientImpl(AuthProperties authProperties) {
         this(authProperties, RestClient.builder().baseUrl(APPLE_BASE_URL).build());
     }
