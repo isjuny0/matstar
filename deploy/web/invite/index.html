@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ff7a1a">
+  <title>맛스타 초대</title>
+  <style>
+    :root {
+      color: #231f20;
+      background: #fff9f3;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(255, 197, 123, .4), transparent 28rem),
+        radial-gradient(circle at 90% 85%, rgba(255, 123, 33, .22), transparent 32rem),
+        #fff9f3;
+    }
+
+    main {
+      width: min(100%, 440px);
+      padding: 42px 32px 34px;
+      border: 1px solid rgba(48, 36, 28, .08);
+      border-radius: 30px;
+      background: rgba(255, 255, 255, .82);
+      box-shadow: 0 24px 70px rgba(106, 68, 34, .14);
+      text-align: center;
+    }
+
+    .mark {
+      width: 68px;
+      height: 68px;
+      display: grid;
+      place-items: center;
+      margin: 0 auto 22px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #ff9b32, #ff5d22);
+      color: white;
+      font-size: 35px;
+      box-shadow: 0 10px 22px rgba(255, 100, 35, .26);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: -.06em;
+    }
+
+    p {
+      margin: 15px 0 0;
+      color: #736b65;
+      font-size: 16px;
+      line-height: 1.6;
+      word-break: keep-all;
+    }
+
+    .notice {
+      margin: 28px 0 18px;
+      padding: 18px;
+      border-radius: 18px;
+      background: #fff4e8;
+      color: #5f4835;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .store-link {
+      display: block;
+      padding: 16px 20px;
+      border-radius: 16px;
+      background: #ff6f23;
+      color: white;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .store-link[aria-disabled="true"] {
+      background: #ddd6d0;
+      cursor: default;
+    }
+
+    small {
+      display: block;
+      margin-top: 18px;
+      color: #9b928b;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">★</div>
+    <h1>맛스타에 초대받았어요</h1>
+    <p>친구와 함께 맛집 평점을 기록하고<br>서로의 추천을 지도에서 확인해 보세요.</p>
+    <div class="notice">맛스타 앱이 설치되어 있다면 이 초대 링크를 다시 열어 앱에서 바로 수락할 수 있어요.</div>
+    <a class="store-link" data-app-store-url="" aria-disabled="true">App Store 출시 준비 중</a>
+    <small>앱 설치 후 이 페이지의 초대 링크를 다시 열어주세요.</small>
+  </main>
+  <script>
+    const appStoreLink = document.querySelector("[data-app-store-url]");
+    const appStoreUrl = appStoreLink.dataset.appStoreUrl.trim();
+
+    if (appStoreUrl) {
+      appStoreLink.href = appStoreUrl;
+      appStoreLink.removeAttribute("aria-disabled");
+      appStoreLink.textContent = "App Store에서 맛스타 받기";
+    }
+  </script>
+</body>
+</html>

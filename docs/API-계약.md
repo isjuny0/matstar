@@ -384,6 +384,15 @@
 - 활성 링크가 있으면 새 링크를 만들지 않고 기존 링크를 반환한다.
 - 활성 링크는 철회되지 않았고, 만료되지 않았으며, 사용 횟수가 소진되지 않은 링크다.
 
+### `GET https://matstar.kr/invite/{token}`
+
+초대 링크 공개 랜딩 경로다.
+
+- iOS에서 앱이 설치되어 있으면 Universal Link로 앱을 연다.
+- 앱이 설치되지 않았거나 PC에서 열면 초대 안내 페이지를 반환한다.
+- `{token}`은 URL 경로에 유지한다.
+- Apple App Site Association 파일은 `https://matstar.kr/.well-known/apple-app-site-association`에서 인증·리다이렉트 없이 제공한다.
+
 응답 `InviteLinkResponse`:
 
 - `token`
