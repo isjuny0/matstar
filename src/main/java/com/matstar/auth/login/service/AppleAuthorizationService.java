@@ -43,6 +43,11 @@ public class AppleAuthorizationService {
     }
 
     @Transactional(readOnly = true)
+    public boolean hasStoredRefreshToken(Long profileId) {
+        return appleRefreshTokenRepository.existsById(profileId);
+    }
+
+    @Transactional(readOnly = true)
     public Optional<String> loadRefreshTokenForRevocation(Long profileId) {
         return appleRefreshTokenRepository.findById(profileId)
                 .map(AppleRefreshTokenEntity::getEncryptedRefreshToken)

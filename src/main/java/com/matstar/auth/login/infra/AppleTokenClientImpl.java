@@ -78,8 +78,12 @@ public class AppleTokenClientImpl implements AppleTokenClient {
             }
             return new AppleTokenExchangeResult(response.refreshToken(), response.identityToken());
         } catch (RestClientResponseException ex) {
-            log.warn("Apple authorization code exchange failed: status={}", ex.getStatusCode());
-            throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
+            if (ex.getStatusCode().is4xxClientError()) {
+                log.warn("Apple authorization code exchange was rejected: status={}", ex.getStatusCode());
+                throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
+            }
+            log.error("Apple authorization code exchange failed: status={}", ex.getStatusCode());
+            throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
         } catch (RestClientException ex) {
             log.error("Apple authorization code exchange failed", ex);
             throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);

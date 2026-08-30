@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.matstar.auth.login.dto.SocialLoginRequest;
 import com.matstar.auth.token.api.RefreshTokenRequest;
 import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.login.infra.LocalAppleTokenClient;
 import com.matstar.auth.identity.repository.AuthIdentityRepository;
 import com.matstar.auth.login.repository.AppleRefreshTokenRepository;
 import com.matstar.auth.profile.repository.ProfileRepository;
@@ -51,11 +52,15 @@ class AuthControllerTest {
     private AppleRefreshTokenRepository appleRefreshTokenRepository;
 
     @Autowired
+    private LocalAppleTokenClient localAppleTokenClient;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void setUp() {
         TestDatabaseCleaner.clean(jdbcTemplate);
+        localAppleTokenClient.clear();
     }
 
     @Test

@@ -93,12 +93,18 @@ public class AuthService {
             return new LoginIdentityResult(
                     existingIdentity.get(),
                     false,
-                    exchangeAppleRefreshToken(provider, verifier, principal, appleAuthorizationCode)
+                    exchangeAppleRefreshToken(
+                            provider,
+                            verifier,
+                            principal,
+                            appleAuthorizationCode,
+                            existingIdentity.get().getProfile().getId()
+                    )
             );
         }
 
         String nickname = resolveNickname(provider, principal, appleDisplayName);
-        String appleRefreshToken = exchangeAppleRefreshToken(provider, verifier, principal, appleAuthorizationCode);
+        String appleRefreshToken = exchangeAppleRefreshToken(provider, verifier, principal, appleAuthorizationCode, null);
         IdentityResult identityResult = createIdentity(provider, principal, nickname);
         return new LoginIdentityResult(identityResult.identity(), identityResult.createdProfile(), appleRefreshToken);
     }
@@ -107,9 +113,13 @@ public class AuthService {
             AuthProvider provider,
             SocialTokenVerifier verifier,
             SocialPrincipal verifiedPrincipal,
-            String appleAuthorizationCode
+            String appleAuthorizationCode,
+            Long profileId
     ) {
-        if (provider != AuthProvider.APPLE) {
+        if (provider != AuthProvider.APPLE || appleAuthorizationCode == null || appleAuthorizationCode.isBlank()) {
+            return null;
+        }
+        if (profileId != null && appleAuthorizationService.hasStoredRefreshToken(profileId)) {
             return null;
         }
 
