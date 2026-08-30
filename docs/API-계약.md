@@ -32,7 +32,7 @@
 - Apple 로그인은 Apple JWKS 서명, issuer, audience, 만료 시간을 검증하고 `sub`를 계정 식별자로 사용한다.
 - Apple은 이름을 항상 제공하지 않는다. 신규 Apple 프로필에 `appleDisplayName`이 없으면 `400 APPLE_DISPLAY_NAME_REQUIRED`를 반환하며, 클라이언트는 이름 입력 후 같은 Apple 자격 증명으로 재시도한다.
 - 기존 Apple 계정 재로그인에서는 `appleDisplayName`으로 닉네임을 변경하지 않는다.
-- Apple authorization code 교환으로 받은 refresh token은 암호화해 보관한다.
+- Apple authorization code 교환 응답의 `id_token`을 다시 검증하고, 최초 identity token의 `sub`와 일치할 때만 refresh token을 암호화해 보관한다.
 
 응답:
 
