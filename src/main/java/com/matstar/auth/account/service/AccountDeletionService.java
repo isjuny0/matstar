@@ -1,6 +1,8 @@
 package com.matstar.auth.account.service;
 
 import com.matstar.auth.token.service.RefreshTokenService;
+import com.matstar.auth.login.domain.AppleAccountDeletedEvent;
+import com.matstar.auth.login.service.AppleAuthorizationService;
 import com.matstar.auth.profile.entity.ProfileEntity;
 import com.matstar.auth.identity.repository.AuthIdentityRepository;
 import com.matstar.auth.profile.repository.ProfileRepository;
@@ -16,6 +18,7 @@ import com.matstar.report.repository.ReportRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
 
@@ -32,6 +35,8 @@ public class AccountDeletionService {
     private final ReportRepository reportRepository;
     private final IdempotencyRecordRepository idempotencyRecordRepository;
     private final BlockRepository blockRepository;
+    private final AppleAuthorizationService appleAuthorizationService;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Transactional
     public void deleteAccount(Long profileId) {
@@ -43,6 +48,7 @@ public class AccountDeletionService {
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.NOT_FOUND));
 
         List<Long> ratingIds = ratingRepository.findIdsByProfileId(profileId);
+        String appleRefreshToken = appleAuthorizationService.loadRefreshToken(profileId).orElse(null);
         refreshTokenService.revokeByProfileId(profileId);
         idempotencyRecordRepository.deleteByIdUserId(profileId);
         followRepository.deleteByProfileIdInEitherDirection(profileId);
@@ -51,7 +57,11 @@ public class AccountDeletionService {
         deleteRelatedReports(profileId, ratingIds);
         ratingRepository.deleteByProfileId(profileId);
         authIdentityRepository.deleteByProfileId(profileId);
+        appleAuthorizationService.deleteRefreshToken(profileId);
         profileRepository.delete(profile);
+        if (appleRefreshToken != null) {
+            applicationEventPublisher.publishEvent(new AppleAccountDeletedEvent(appleRefreshToken));
+        }
     }
 
     private void deleteRelatedReports(Long profileId, List<Long> ratingIds) {

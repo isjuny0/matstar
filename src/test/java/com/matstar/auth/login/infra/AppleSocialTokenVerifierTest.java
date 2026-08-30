@@ -60,6 +60,16 @@ class AppleSocialTokenVerifierTest {
     }
 
     private AuthProperties authProperties() {
-        return new AuthProperties("secret", "matstar", Duration.ofHours(1), Duration.ofDays(30), "com.matstar.Matstar");
+        return new AuthProperties(
+                "secret",
+                "matstar",
+                Duration.ofHours(1),
+                Duration.ofDays(30),
+                "com.matstar.Matstar",
+                null,
+                null,
+                null,
+                null
+        );
     }
 }
