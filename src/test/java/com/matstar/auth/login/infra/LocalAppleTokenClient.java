@@ -1,6 +1,7 @@
 package com.matstar.auth.login.infra;
 
 import com.matstar.auth.login.domain.AppleTokenClient;
+import com.matstar.auth.login.domain.AppleTokenExchangeResult;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
@@ -14,11 +15,12 @@ public class LocalAppleTokenClient implements AppleTokenClient {
     private final List<String> revokedRefreshTokens = new ArrayList<>();
 
     @Override
-    public String exchangeAuthorizationCode(String authorizationCode) {
+    public AppleTokenExchangeResult exchangeAuthorizationCode(String authorizationCode) {
         if (authorizationCode == null || !authorizationCode.startsWith("apple-code-")) {
             throw new IllegalArgumentException("Invalid test Apple authorization code");
         }
-        return "apple-refresh-" + authorizationCode.substring("apple-code-".length());
+        String subject = authorizationCode.substring("apple-code-".length());
+        return new AppleTokenExchangeResult("apple-refresh-" + subject, "apple-token-" + subject);
     }
 
     @Override

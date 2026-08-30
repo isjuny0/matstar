@@ -1,6 +1,7 @@
 package com.matstar.auth.login.infra;
 
 import com.matstar.auth.login.domain.AppleTokenClient;
+import com.matstar.auth.login.domain.AppleTokenExchangeResult;
 import com.matstar.auth.token.config.AuthProperties;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
@@ -55,7 +56,7 @@ public class AppleTokenClientImpl implements AppleTokenClient {
     }
 
     @Override
-    public String exchangeAuthorizationCode(String authorizationCode) {
+    public AppleTokenExchangeResult exchangeAuthorizationCode(String authorizationCode) {
         if (authorizationCode == null || authorizationCode.isBlank()) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
@@ -71,7 +72,11 @@ public class AppleTokenClientImpl implements AppleTokenClient {
                 log.error("Apple token exchange response is empty");
                 throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
             }
-            return response.refreshToken();
+            if (response.identityToken() == null || response.identityToken().isBlank()) {
+                log.error("Apple token exchange response does not include id_token");
+                throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
+            }
+            return new AppleTokenExchangeResult(response.refreshToken(), response.identityToken());
         } catch (RestClientResponseException ex) {
             log.warn("Apple authorization code exchange failed: status={}", ex.getStatusCode());
             throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
@@ -150,6 +155,9 @@ public class AppleTokenClientImpl implements AppleTokenClient {
         return value;
     }
 
-    private record AppleTokenResponse(@JsonProperty("refresh_token") String refreshToken) {
+    private record AppleTokenResponse(
+            @JsonProperty("refresh_token") String refreshToken,
+            @JsonProperty("id_token") String identityToken
+    ) {
     }
 }

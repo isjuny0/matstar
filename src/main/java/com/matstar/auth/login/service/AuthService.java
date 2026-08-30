@@ -2,6 +2,7 @@ package com.matstar.auth.login.service;
 
 import com.matstar.auth.login.dto.AuthLoginResponse;
 import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.login.domain.AppleTokenExchangeResult;
 import com.matstar.auth.login.domain.SocialPrincipal;
 import com.matstar.auth.login.domain.SocialTokenVerifier;
 import com.matstar.auth.identity.service.AuthIdentityService;
@@ -61,6 +62,7 @@ public class AuthService {
         SocialPrincipal principal = verifier.verify(externalToken);
         LoginIdentityResult loginIdentityResult = loadOrCreateIdentity(
                 provider,
+                verifier,
                 principal,
                 appleDisplayName,
                 appleAuthorizationCode
@@ -78,6 +80,7 @@ public class AuthService {
 
     private LoginIdentityResult loadOrCreateIdentity(
             AuthProvider provider,
+            SocialTokenVerifier verifier,
             SocialPrincipal principal,
             String appleDisplayName,
             String appleAuthorizationCode
@@ -90,21 +93,36 @@ public class AuthService {
             return new LoginIdentityResult(
                     existingIdentity.get(),
                     false,
-                    exchangeAppleRefreshToken(provider, appleAuthorizationCode)
+                    exchangeAppleRefreshToken(provider, verifier, principal, appleAuthorizationCode)
             );
         }
 
         String nickname = resolveNickname(provider, principal, appleDisplayName);
-        String appleRefreshToken = exchangeAppleRefreshToken(provider, appleAuthorizationCode);
+        String appleRefreshToken = exchangeAppleRefreshToken(provider, verifier, principal, appleAuthorizationCode);
         IdentityResult identityResult = createIdentity(provider, principal, nickname);
         return new LoginIdentityResult(identityResult.identity(), identityResult.createdProfile(), appleRefreshToken);
     }
 
-    private String exchangeAppleRefreshToken(AuthProvider provider, String appleAuthorizationCode) {
+    private String exchangeAppleRefreshToken(
+            AuthProvider provider,
+            SocialTokenVerifier verifier,
+            SocialPrincipal verifiedPrincipal,
+            String appleAuthorizationCode
+    ) {
         if (provider != AuthProvider.APPLE) {
             return null;
         }
-        return appleAuthorizationService.exchangeRefreshToken(appleAuthorizationCode);
+
+        AppleTokenExchangeResult exchangeResult = appleAuthorizationService.exchangeAuthorizationCode(appleAuthorizationCode);
+        if (exchangeResult == null) {
+            return null;
+        }
+
+        SocialPrincipal exchangedPrincipal = verifier.verify(exchangeResult.identityToken());
+        if (!verifiedPrincipal.subject().equals(exchangedPrincipal.subject())) {
+            throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
+        }
+        return exchangeResult.refreshToken();
     }
 
     private IdentityResult createIdentity(AuthProvider provider, SocialPrincipal principal, String nickname) {

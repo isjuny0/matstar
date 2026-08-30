@@ -1,6 +1,7 @@
 package com.matstar.auth.login.service;
 
 import com.matstar.auth.login.domain.AppleTokenClient;
+import com.matstar.auth.login.domain.AppleTokenExchangeResult;
 import com.matstar.auth.login.entity.AppleRefreshTokenEntity;
 import com.matstar.auth.login.repository.AppleRefreshTokenRepository;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +18,7 @@ public class AppleAuthorizationService {
     private final AppleRefreshTokenRepository appleRefreshTokenRepository;
     private final AppleRefreshTokenCipher appleRefreshTokenCipher;
 
-    public String exchangeRefreshToken(String authorizationCode) {
+    public AppleTokenExchangeResult exchangeAuthorizationCode(String authorizationCode) {
         if (authorizationCode == null || authorizationCode.isBlank()) {
             return null;
         }
