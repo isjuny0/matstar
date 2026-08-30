@@ -26,11 +26,13 @@
 - `provider`: `KAKAO` 또는 `APPLE`
 - `externalToken`: 카카오 access token 또는 Apple identity token
 - `appleDisplayName`: Apple 최초 로그인에서만 선택적으로 전달하는 표시명, 최대 30자
+- `appleAuthorizationCode`: iOS의 Apple authorization code. Apple refresh token 발급과 탈퇴 시 인증 철회에 사용한다.
 
 - 카카오 로그인은 카카오 사용자 정보의 닉네임을 그대로 사용한다.
 - Apple 로그인은 Apple JWKS 서명, issuer, audience, 만료 시간을 검증하고 `sub`를 계정 식별자로 사용한다.
-- Apple은 이름을 항상 제공하지 않으므로 신규 Apple 프로필은 `appleDisplayName`이 없으면 `Apple 사용자`를 닉네임으로 사용한다.
+- Apple은 이름을 항상 제공하지 않는다. 신규 Apple 프로필에 `appleDisplayName`이 없으면 `400 APPLE_DISPLAY_NAME_REQUIRED`를 반환하며, 클라이언트는 이름 입력 후 같은 Apple 자격 증명으로 재시도한다.
 - 기존 Apple 계정 재로그인에서는 `appleDisplayName`으로 닉네임을 변경하지 않는다.
+- Apple authorization code 교환으로 받은 refresh token은 암호화해 보관한다.
 
 응답:
 
@@ -69,6 +71,7 @@
 
 - 계정, 로그인 연결 정보, 토큰, 친구 관계, 차단, 초대 링크, 평점, 저장 기록을 삭제한다.
 - 탈퇴 사용자가 작성한 신고와 탈퇴 사용자 또는 해당 사용자의 평점을 대상으로 한 신고도 함께 삭제한다.
+- 보관된 Apple refresh token이 있으면 내부 삭제 커밋 후 Apple 인증 철회를 시도한다. Apple 철회 실패는 내부 계정 삭제를 되돌리지 않는다.
 
 ## 3. 식당
 
