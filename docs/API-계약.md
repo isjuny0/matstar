@@ -328,7 +328,50 @@
 - 핀 선택 후 필요한 식당 상세 데이터는 다른 API에서 가져온다.
 - 길찾기와 카카오맵 열기는 iOS 클라이언트가 직접 처리한다.
 
-## 6. 친구 활동 피드
+## 6. 통합 평점 피드
+
+### `GET /api/feed`
+
+인증된 사용자가 작성한 평점과 현재 연결된 친구의 평점을 하나의 최신순 피드로 조회한다.
+
+요청 쿼리:
+
+- `cursor?`: 이전 페이지 마지막 항목의 `createdAt`, `id`를 인코딩한 불투명 Base64URL 값
+- `size?`: 기본 20, 상한 50
+
+정렬:
+
+- `createdAt DESC`
+- `id DESC`
+
+조회 규칙:
+
+- 내 평점과 현재 연결된 친구의 평점만 포함한다.
+- 차단 관계, 정지된 프로필, 연결이 해제된 친구의 평점은 제외한다.
+- 평점은 물리 삭제되므로 삭제된 평점은 자동으로 제외된다.
+- 활동이 없으면 빈 `items`와 `hasNext: false`를 반환한다.
+
+응답 `RatingFeedPageResponse`:
+
+- `items`
+- `nextCursor`
+- `hasNext`
+
+응답 아이템 `RatingFeedResponse`:
+
+- `id`
+- `isMine`
+- `actor`: `id`, `nickname`, `avatarUrl`
+- `restaurant`: `id`, `name`, `category`, `latitude`, `longitude`
+- `score`
+- `review`: 작성하지 않은 경우 `null`
+- `visitedAt`: 한국 시간 기준 방문일
+- `createdAt`
+- `updatedAt`
+
+잘못된 커서는 `400 Bad Request`를 반환한다.
+
+## 7. 친구 활동 피드
 
 ### `GET /api/feed/friends`
 
@@ -357,7 +400,7 @@
 - `review`
 - `createdAt`
 
-## 7. 친구
+## 8. 친구
 
 ### `GET /api/follows`
 
@@ -502,7 +545,7 @@ Thymeleaf 기반 관리자 신고 운영 화면을 제공한다.
 
 ### `DELETE /api/admin/ratings/{ratingId}`
 
-운영자가 평점을 물리 삭제한다. 신고된 평점 조치에 사용하며, 삭제된 평점은 평점 목록, 식당 상세, 지도 핀, 친구 활동 피드에서 즉시 제외된다.
+운영자가 평점을 물리 삭제한다. 신고된 평점 조치에 사용하며, 삭제된 평점은 평점 목록, 식당 상세, 지도 핀, 통합 평점 피드, 친구 활동 피드에서 즉시 제외된다.
 
 - 존재하지 않는 평점은 `404 Not Found`를 반환한다.
 - 연결된 신고 레코드는 운영 이력으로 유지한다. 신고 조치와 종료 처리는 `PATCH /api/admin/reports/{reportId}/resolve`를 사용한다.

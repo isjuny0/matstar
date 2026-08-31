@@ -121,6 +121,74 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     );
 
     @Query("""
+            select rating
+            from RatingEntity rating
+            join fetch rating.profile
+            join fetch rating.restaurant
+            where rating.profile.status = :activeStatus
+              and (
+                    rating.profile.id = :profileId
+                    or (
+                        exists (
+                            select 1
+                            from FollowEntity follow
+                            where follow.userId = :profileId
+                              and follow.friendUserId = rating.profile.id
+                        )
+                        and not exists (
+                            select 1
+                            from BlockEntity block
+                            where (block.blockerId = :profileId and block.blockedId = rating.profile.id)
+                               or (block.blockerId = rating.profile.id and block.blockedId = :profileId)
+                        )
+                    )
+              )
+            order by rating.createdAt desc, rating.id desc
+            """)
+    List<RatingEntity> findVisibleFeedRatingsOrderByCreatedAtDescIdDesc(
+            @Param("profileId") Long profileId,
+            @Param("activeStatus") ProfileStatus activeStatus,
+            Pageable pageable
+    );
+
+    @Query("""
+            select rating
+            from RatingEntity rating
+            join fetch rating.profile
+            join fetch rating.restaurant
+            where rating.profile.status = :activeStatus
+              and (
+                    rating.profile.id = :profileId
+                    or (
+                        exists (
+                            select 1
+                            from FollowEntity follow
+                            where follow.userId = :profileId
+                              and follow.friendUserId = rating.profile.id
+                        )
+                        and not exists (
+                            select 1
+                            from BlockEntity block
+                            where (block.blockerId = :profileId and block.blockedId = rating.profile.id)
+                               or (block.blockerId = rating.profile.id and block.blockedId = :profileId)
+                        )
+                    )
+              )
+              and (
+                    rating.createdAt < :cursorCreatedAt
+                    or (rating.createdAt = :cursorCreatedAt and rating.id < :cursorRatingId)
+              )
+            order by rating.createdAt desc, rating.id desc
+            """)
+    List<RatingEntity> findVisibleFeedRatingsBeforeCursorOrderByCreatedAtDescIdDesc(
+            @Param("profileId") Long profileId,
+            @Param("activeStatus") ProfileStatus activeStatus,
+            @Param("cursorCreatedAt") Instant cursorCreatedAt,
+            @Param("cursorRatingId") Long cursorRatingId,
+            Pageable pageable
+    );
+
+    @Query("""
             select
                 rating.restaurant.id as restaurantId,
                 rating.restaurant.name as name,

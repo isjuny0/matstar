@@ -37,7 +37,7 @@
 - 본인 평점 수정 및 삭제
 - 내 평점 목록 조회
 - 식당별 내 평점 + 친구 평점 조회
-- 친구가 남긴 식당 평점 피드
+- 내 평점과 친구 평점을 함께 보는 통합 피드
 
 ### 지도
 - 지도 영역 내 평점 핀 조회
@@ -78,7 +78,7 @@
 | 평점 | `POST /api/ratings`, `PATCH /api/ratings/:id`, `DELETE /api/ratings/:id`, `GET /api/ratings/me` |
 | 식당별 평점 | `GET /api/ratings/restaurants/:restaurantId` |
 | 지도 평점 | `GET /api/map/ratings` |
-| 친구 | `GET /api/feed/friends`, `POST /api/invites`, `GET /api/invites/current`, `POST /api/invites/:token/accept`, `DELETE /api/follows/:userId` |
+| 친구 | `GET /api/feed`, `GET /api/feed/friends`, `POST /api/invites`, `GET /api/invites/current`, `POST /api/invites/:token/accept`, `DELETE /api/follows/:userId` |
 | 차단 | `POST /api/blocks/:userId`, `DELETE /api/blocks/:userId`, `GET /api/blocks` |
 | 신고 | `POST /api/reports` |
 | 운영자 | `/admin` 신고 운영 화면, 사용자 정지·해제, 신고 대상 평점 삭제, 리뷰 금칙어 목록·등록·수정 |
