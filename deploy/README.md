@@ -1,4 +1,9 @@
-# 정적 웹 배포
+# 배포 문서
+
+- Docker 앱 CI/CD: [CI-CD.md](CI-CD.md)
+- 정적 웹 배포: 아래 절차
+
+## 정적 웹 배포
 
 `deploy/web`은 `matstar.kr`의 정적 정책 페이지와 초대 링크 랜딩 페이지를 제공한다.
 
