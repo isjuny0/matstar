@@ -9,6 +9,8 @@
 5. EC2는 커밋 SHA 이미지를 pull하고 `docker compose up -d --no-build`로 앱을 교체한다.
 6. `http://127.0.0.1:8080/api/health`가 성공해야 배포를 성공으로 처리한다.
 
+같은 브랜치에 새 push가 들어오면 이전 워크플로는 취소한다. 배포 직전에도 EC2의 `origin/main`이 배포 대상 SHA와 같은지 확인해, 이전 워크플로가 최신 배포를 덮어쓰지 않도록 한다.
+
 `deploy/web`과 Nginx 설정은 Docker 컨테이너와 별개로 제공하므로, 정적 웹 변경은 [README.md](README.md)의 수동 배포 절차를 사용한다.
 
 ## GitHub 설정

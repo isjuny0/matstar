@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -88,15 +92,12 @@ jobs:
     environment:
       name: production
       url: https://api.matstar.kr/api/health
-    concurrency:
-      group: production-deploy
-      cancel-in-progress: false
-
     steps:
       - name: EC2 운영 배포
         uses: appleboy/ssh-action@v1.2.0
         env:
           APP_IMAGE: ${{ needs.publish.outputs.image }}
+          DEPLOY_SHA: ${{ github.sha }}
           GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
           GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
           EC2_DEPLOY_PATH: ${{ secrets.EC2_DEPLOY_PATH }}
@@ -105,14 +106,22 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
           fingerprint: ${{ secrets.EC2_SSH_FINGERPRINT }}
-          envs: APP_IMAGE,GHCR_USERNAME,GHCR_READ_TOKEN,EC2_DEPLOY_PATH
+          envs: APP_IMAGE,DEPLOY_SHA,GHCR_USERNAME,GHCR_READ_TOKEN,EC2_DEPLOY_PATH
           script_stop: true
           script: |
             set -eu
             cd "$EC2_DEPLOY_PATH"
             git fetch origin main
+            if [ "$(git rev-parse origin/main)" != "$DEPLOY_SHA" ]; then
+              echo "최신 main 커밋이 아니므로 배포를 건너뜁니다."
+              exit 0
+            fi
             git checkout main
             git pull --ff-only origin main
+            if [ "$(git rev-parse HEAD)" != "$DEPLOY_SHA" ]; then
+              echo "main이 갱신되어 배포를 건너뜁니다."
+              exit 0
+            fi
             echo "$GHCR_READ_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
             APP_IMAGE="$APP_IMAGE" docker compose -f docker-compose.prod.yml pull app
             APP_IMAGE="$APP_IMAGE" docker compose -f docker-compose.prod.yml up -d --no-build --remove-orphans
