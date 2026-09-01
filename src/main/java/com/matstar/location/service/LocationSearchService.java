@@ -52,9 +52,7 @@ public class LocationSearchService {
     }
 
     private Comparator<LocationSearchCandidate> locationComparator(String query) {
-        return Comparator
-                .comparingInt((LocationSearchCandidate candidate) -> searchPriority(candidate, query))
-                .thenComparing(LocationSearchCandidate::name);
+        return Comparator.comparingInt(candidate -> searchPriority(candidate, query));
     }
 
     private int searchPriority(LocationSearchCandidate candidate, String query) {

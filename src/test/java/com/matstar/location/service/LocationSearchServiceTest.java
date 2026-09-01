@@ -104,6 +104,39 @@ class LocationSearchServiceTest {
     }
 
     @Test
+    @DisplayName("같은 유형의 결과는 카카오 관련도 순서를 유지한다")
+    void searchKeepsKakaoOrderWithinSameType() {
+        // given
+        when(kakaoLocalLocationClient.searchByAddress("강남역"))
+                .thenReturn(List.of());
+        when(kakaoLocalLocationClient.searchSubwayStations("강남역"))
+                .thenReturn(List.of(
+                        new LocationSearchCandidate(
+                                LocationSearchType.SUBWAY_STATION,
+                                "강남역",
+                                "서울특별시 강남구 강남대로",
+                                37.4979,
+                                127.0276
+                        ),
+                        new LocationSearchCandidate(
+                                LocationSearchType.SUBWAY_STATION,
+                                "강남구청역",
+                                "서울특별시 강남구 학동로",
+                                37.5172,
+                                127.0411
+                        )
+                ));
+
+        // when
+        List<LocationSearchResponse> responses = locationSearchService.search("강남역", 37.5000, 127.0300);
+
+        // then
+        assertThat(responses)
+                .extracting(LocationSearchResponse::name)
+                .containsExactly("강남역", "강남구청역");
+    }
+
+    @Test
     @DisplayName("공백 쿼리는 거부한다")
     void searchRejectsBlankQuery() {
         // when / then
