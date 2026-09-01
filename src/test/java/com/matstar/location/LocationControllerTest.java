@@ -1,6 +1,8 @@
 package com.matstar.location;
 
 import com.matstar.location.api.dto.LocationSearchResponse;
+import com.matstar.location.domain.LocationSearchGroup;
+import com.matstar.location.domain.LocationSearchType;
 import com.matstar.location.service.LocationSearchService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,11 +36,19 @@ class LocationControllerTest {
 
     @Test
     @WithMockUser
-    @DisplayName("주소 검색 결과를 반환한다")
+    @DisplayName("지역 검색 결과를 반환한다")
     void searchReturnsLocations() throws Exception {
         // given
         when(locationSearchService.search("부산 남구", 35.1000, 129.1000))
-                .thenReturn(List.of(new LocationSearchResponse("부산 남구 대연동", 35.1341, 129.1001, 842L)));
+                .thenReturn(List.of(new LocationSearchResponse(
+                        LocationSearchGroup.REGION,
+                        LocationSearchType.ADMINISTRATIVE_AREA,
+                        "대연동",
+                        "부산광역시 남구",
+                        35.1341,
+                        129.1001,
+                        842L
+                )));
 
         // when
         mockMvc.perform(get("/api/locations/search")
@@ -48,7 +58,10 @@ class LocationControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
-                .andExpect(jsonPath("$.content[0].name").value("부산 남구 대연동"))
+                .andExpect(jsonPath("$.content[0].group").value("REGION"))
+                .andExpect(jsonPath("$.content[0].type").value("ADMINISTRATIVE_AREA"))
+                .andExpect(jsonPath("$.content[0].name").value("대연동"))
+                .andExpect(jsonPath("$.content[0].subtitle").value("부산광역시 남구"))
                 .andExpect(jsonPath("$.content[0].latitude").value(35.1341))
                 .andExpect(jsonPath("$.content[0].longitude").value(129.1001))
                 .andExpect(jsonPath("$.content[0].distanceMeters").value(842));
@@ -58,7 +71,7 @@ class LocationControllerTest {
 
     @Test
     @WithMockUser
-    @DisplayName("주소 검색은 공백 쿼리를 거부한다")
+    @DisplayName("지역 검색은 공백 쿼리를 거부한다")
     void searchRejectsBlankQuery() throws Exception {
         // when
         mockMvc.perform(get("/api/locations/search")
@@ -72,7 +85,7 @@ class LocationControllerTest {
 
     @Test
     @WithMockUser
-    @DisplayName("주소 검색은 query 누락을 거부한다")
+    @DisplayName("지역 검색은 query 누락을 거부한다")
     void searchRejectsMissingQuery() throws Exception {
         // when
         mockMvc.perform(get("/api/locations/search")
