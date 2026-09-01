@@ -19,9 +19,7 @@ services:
       retries: 5
 
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${APP_IMAGE:-ghcr.io/isjuny0/matstar:latest}
     container_name: matstar-app
     restart: unless-stopped
     env_file:
