@@ -8,6 +8,7 @@
 4. `production` 환경의 배포 작업이 EC2에 SSH로 접속한다.
 5. EC2는 커밋 SHA 이미지를 pull하고 `docker compose up -d --no-build`로 앱을 교체한다.
 6. `http://127.0.0.1:8080/api/health`가 성공해야 배포를 성공으로 처리한다.
+7. health check 성공 후 최신 SHA 이미지 3개만 남기고, 더 오래된 SHA 태그를 제거한다.
 
 같은 브랜치에 새 push가 들어오면 이전 워크플로는 취소한다. 배포 직전에도 EC2의 `origin/main`이 배포 대상 SHA와 같은지 확인해, 이전 워크플로가 최신 배포를 덮어쓰지 않도록 한다.
 
@@ -102,6 +103,13 @@ EC2에서도 현재 실행 이미지를 확인할 수 있다.
 docker inspect matstar-app --format '{{.Config.Image}}'
 curl -fsS http://127.0.0.1:8080/api/health
 ```
+
+## 이미지 보존 정책
+
+- 현재 배포 이미지와 직전 2개 SHA 이미지를 보존한다.
+- 3개를 초과하는 SHA 태그는 배포 성공 후 제거한다.
+- 사용 중인 이미지 삭제가 거부되면 배포는 실패하지 않고 해당 이미지를 유지한다.
+- `latest`는 편의 태그이며, 롤백 기준은 항상 `sha-<commit SHA>`다.
 
 ## 수동 롤백
 

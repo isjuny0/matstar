@@ -128,6 +128,14 @@ jobs:
 
             for attempt in $(seq 1 18); do
               if curl -fsS http://127.0.0.1:8080/api/health >/dev/null; then
+                KEEP_SHA_IMAGES=3
+                APP_IMAGE_REPOSITORY="${APP_IMAGE%:*}"
+                docker image ls "$APP_IMAGE_REPOSITORY" --format '{{.Repository}}:{{.Tag}}' \
+                  | grep ':sha-' \
+                  | tail -n +$((KEEP_SHA_IMAGES + 1)) \
+                  | while IFS= read -r image; do
+                      docker image rm "$image" || true
+                    done
                 docker image prune -f
                 exit 0
               fi
