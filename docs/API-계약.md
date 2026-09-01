@@ -113,7 +113,7 @@
 
 ### `GET /api/locations/search`
 
-주소 검색.
+지도 이동용 지역 검색.
 
 요청 쿼리:
 
@@ -123,10 +123,15 @@
 
 응답 아이템 `LocationSearchResponse`:
 
+- `group`: 결과 그룹 (`REGION`, `STATION`)
+- `type`: 결과 유형 (`ADMINISTRATIVE_AREA`, `ADDRESS`, `SUBWAY_STATION`)
 - `name`
+- `subtitle`
 - `latitude`
 - `longitude`
 - `distanceMeters`
+
+행정구역, 도로명·지번 주소, 지하철역만 반환한다. 결과는 행정구역 완전 일치, 지하철역, 주소 순으로 최대 10건을 반환한다.
 
 ### `POST /api/restaurants/resolve`
 
