@@ -51,6 +51,13 @@ public interface RatingRepository extends JpaRepository<RatingEntity, Long> {
     );
 
     @Query("""
+            select count(rating) as totalCount, avg(rating.score) as averageScore
+            from RatingEntity rating
+            where rating.profile.id = :profileId
+            """)
+    MyRatingSummaryView getMyRatingSummary(@Param("profileId") Long profileId);
+
+    @Query("""
             select distinct rating
             from RatingEntity rating
             join fetch rating.profile

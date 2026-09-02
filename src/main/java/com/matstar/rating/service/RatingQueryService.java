@@ -10,6 +10,7 @@ import com.matstar.rating.api.dto.MyRatingResponse;
 import com.matstar.rating.api.dto.RatingListResponse;
 import com.matstar.rating.api.dto.RestaurantRatingsResponse;
 import com.matstar.rating.entity.RatingEntity;
+import com.matstar.rating.repository.MyRatingSummaryView;
 import com.matstar.rating.repository.RatingRepository;
 import com.matstar.restaurant.entity.RestaurantEntity;
 import com.matstar.restaurant.repository.RestaurantRepository;
@@ -18,6 +19,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -36,6 +39,7 @@ public class RatingQueryService {
         MyRatingCursor decodedCursor = cursor == null ? null : MyRatingCursor.decode(cursor);
 
         List<RatingEntity> rows = loadMyRatingPage(profileId, decodedCursor, size);
+        MyRatingSummaryView summary = ratingRepository.getMyRatingSummary(profileId);
         boolean hasNext = rows.size() > size;
         List<RatingEntity> pageRows = rows.subList(0, Math.min(rows.size(), size));
         List<MyRatingResponse> content = pageRows.stream()
@@ -48,7 +52,13 @@ public class RatingQueryService {
                 ).encode()
                 : null;
 
-        return new MyRatingPageResponse(content, nextCursor, hasNext);
+        return new MyRatingPageResponse(
+                content,
+                nextCursor,
+                hasNext,
+                summary.getTotalCount(),
+                toAverageScore(summary.getAverageScore())
+        );
     }
 
     private List<RatingEntity> loadMyRatingPage(Long profileId, MyRatingCursor cursor, int size) {
@@ -111,6 +121,13 @@ public class RatingQueryService {
                 rating.getReview(),
                 rating.getVisitedAt().atZone(ZoneId.of("Asia/Seoul")).toLocalDate()
         );
+    }
+
+    private BigDecimal toAverageScore(Double averageScore) {
+        if (averageScore == null) {
+            return null;
+        }
+        return BigDecimal.valueOf(averageScore).setScale(1, RoundingMode.HALF_UP);
     }
 
 }

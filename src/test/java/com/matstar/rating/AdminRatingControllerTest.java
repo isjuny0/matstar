@@ -21,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -71,9 +72,11 @@ class AdminRatingControllerTest {
         assertThat(ratingRepository.findById(ratingId)).isEmpty();
 
         mockMvc.perform(get("/api/ratings/me")
-                        .header("Authorization", "Bearer " + owner.accessToken()))
+                .header("Authorization", "Bearer " + owner.accessToken()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.content").isEmpty());
+                .andExpect(jsonPath("$.content.content").isEmpty())
+                .andExpect(jsonPath("$.content.totalCount").value(0))
+                .andExpect(jsonPath("$.content.averageScore").value(nullValue()));
 
         mockMvc.perform(get("/api/ratings/restaurants/{restaurantId}", restaurant.getId())
                         .header("Authorization", "Bearer " + owner.accessToken()))
