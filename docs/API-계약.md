@@ -218,6 +218,10 @@
 - `content`
 - `nextCursor`
 - `hasNext`
+- `totalCount`: 커서와 무관한 전체 내 평점 수
+- `averageScore`: 커서와 무관한 전체 내 평점 평균, 소수 첫째 자리
+
+평점이 없으면 `totalCount`는 `0`, `averageScore`는 `null`이다.
 
 응답 아이템 `MyRatingResponse`:
 
