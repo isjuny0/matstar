@@ -384,6 +384,8 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.content.content[0].visitedAt").value("2026-08-12"))
                 .andExpect(jsonPath("$.content.content[1].ratingId").value(secondRating.path("content").path("id").asInt()))
                 .andExpect(jsonPath("$.content.hasNext").value(true))
+                .andExpect(jsonPath("$.content.totalCount").value(3))
+                .andExpect(jsonPath("$.content.averageScore").value(4.3))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -399,6 +401,8 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.content.content[0].ratingId").value(firstRating.path("content").path("id").asInt()))
                 .andExpect(jsonPath("$.content.content[0].restaurantId").value(firstRestaurant.getId().intValue()))
                 .andExpect(jsonPath("$.content.hasNext").value(false))
+                .andExpect(jsonPath("$.content.totalCount").value(3))
+                .andExpect(jsonPath("$.content.averageScore").value(4.3))
                 .andExpect(jsonPath("$.content.nextCursor").isEmpty());
     }
 
