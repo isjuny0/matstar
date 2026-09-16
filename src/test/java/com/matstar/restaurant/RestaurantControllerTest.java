@@ -20,6 +20,7 @@ import com.matstar.support.TestDatabaseCleaner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -179,6 +180,23 @@ class RestaurantControllerTest {
                 // then
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("검색은 유니코드 공백만 있는 쿼리를 거부한다")
+    void searchRejectsUnicodeWhitespaceOnlyQuery() throws Exception {
+        // given
+
+        // when
+        mockMvc.perform(get("/api/restaurants/search")
+                        .param("query", "\u00A0")
+                        .param("limit", "10"))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+
+        verifyNoInteractions(kakaoLocalRestaurantClient);
     }
 
     @Test

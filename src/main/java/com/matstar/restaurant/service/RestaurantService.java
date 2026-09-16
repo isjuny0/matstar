@@ -12,6 +12,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -31,11 +32,13 @@ public class RestaurantService {
     }
 
     public List<RestaurantPreviewResponse> search(String query, Double latitude, Double longitude, int limit) {
-        validateSearchQuery(query);
+        String normalizedQuery = validateAndNormalizeSearchQuery(query);
         validateSearchCoordinates(latitude, longitude);
         validatePositive(limit);
         return toPreviewResponses(
-                kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit),
+                kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit).stream()
+                        .filter(restaurant -> matchesSearchQuery(restaurant, normalizedQuery))
+                        .toList(),
                 latitude,
                 longitude
         );
@@ -77,10 +80,31 @@ public class RestaurantService {
         return Math.round(earthRadiusMeters * c);
     }
 
-    private void validateSearchQuery(String query) {
+    private boolean matchesSearchQuery(RestaurantEntity restaurant, String normalizedQuery) {
+        return normalizeForSearch(restaurant.getName()).contains(normalizedQuery)
+                || normalizeForSearch(restaurant.getCategory()).contains(normalizedQuery);
+    }
+
+    private String normalizeForSearch(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.codePoints()
+                .filter(codePoint -> !Character.isWhitespace(codePoint) && !Character.isSpaceChar(codePoint))
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+                .toString()
+                .toLowerCase(Locale.ROOT);
+    }
+
+    private String validateAndNormalizeSearchQuery(String query) {
         if (!StringUtils.hasText(query)) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
+        String normalizedQuery = normalizeForSearch(query);
+        if (normalizedQuery.isEmpty()) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+        return normalizedQuery;
     }
 
     private void validateSearchCoordinates(Double latitude, Double longitude) {

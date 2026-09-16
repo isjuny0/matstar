@@ -268,6 +268,72 @@ class RestaurantServiceTest {
     }
 
     @Test
+    @DisplayName("검색은 식당명 또는 세부 카테고리에 검색어가 일치하는 결과만 반환한다")
+    void searchReturnsOnlyResultsMatchingNameOrCategory() {
+        // given
+        RestaurantEntity nameMatchedRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "search-name-match",
+                "부산돼지국밥",
+                "음식점 > 한식 > 국밥",
+                "부산",
+                35.1796,
+                129.0756
+        );
+        RestaurantEntity categoryMatchedRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "search-category-match",
+                "맛있는 한 끼",
+                "음식점 > 한식 > 국밥",
+                "부산",
+                35.1800,
+                129.0760
+        );
+        RestaurantEntity unrelatedRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "search-unrelated",
+                "별미해장국",
+                "음식점 > 한식 > 해장국",
+                "부산",
+                35.1801,
+                129.0761
+        );
+        when(kakaoLocalRestaurantClient.searchByKeyword("국 밥", null, null, 10))
+                .thenReturn(List.of(nameMatchedRestaurant, categoryMatchedRestaurant, unrelatedRestaurant));
+
+        // when
+        var responses = restaurantService.search("국 밥", null, null, 10);
+
+        // then
+        assertThat(responses)
+                .extracting(response -> response.providerPlaceId())
+                .containsExactly("search-name-match", "search-category-match");
+    }
+
+    @Test
+    @DisplayName("검색어와 일치하는 음식점이 없으면 빈 목록을 반환한다")
+    void searchReturnsEmptyListWhenNoRestaurantMatchesQuery() {
+        // given
+        RestaurantEntity unrelatedRestaurant = new RestaurantEntity(
+                "KAKAO",
+                "search-unrelated",
+                "별미해장국",
+                "음식점 > 한식 > 해장국",
+                "부산",
+                35.1801,
+                129.0761
+        );
+        when(kakaoLocalRestaurantClient.searchByKeyword("스타벅스", null, null, 10))
+                .thenReturn(List.of(unrelatedRestaurant));
+
+        // when
+        var responses = restaurantService.search("스타벅스", null, null, 10);
+
+        // then
+        assertThat(responses).isEmpty();
+    }
+
+    @Test
     @DisplayName("선택한 식당만 저장되고 응답에는 식당 id가 포함된다")
     void resolvePersistsSelectedRestaurantOnly() {
         // given
