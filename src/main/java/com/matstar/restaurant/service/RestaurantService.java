@@ -12,6 +12,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -34,8 +35,11 @@ public class RestaurantService {
         validateSearchQuery(query);
         validateSearchCoordinates(latitude, longitude);
         validatePositive(limit);
+        String normalizedQuery = normalizeForSearch(query);
         return toPreviewResponses(
-                kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit),
+                kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit).stream()
+                        .filter(restaurant -> matchesSearchQuery(restaurant, normalizedQuery))
+                        .toList(),
                 latitude,
                 longitude
         );
@@ -75,6 +79,22 @@ public class RestaurantService {
                 * Math.pow(Math.sin(deltaLongitude / 2), 2);
         double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return Math.round(earthRadiusMeters * c);
+    }
+
+    private boolean matchesSearchQuery(RestaurantEntity restaurant, String normalizedQuery) {
+        return normalizeForSearch(restaurant.getName()).contains(normalizedQuery)
+                || normalizeForSearch(restaurant.getCategory()).contains(normalizedQuery);
+    }
+
+    private String normalizeForSearch(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.codePoints()
+                .filter(codePoint -> !Character.isWhitespace(codePoint) && !Character.isSpaceChar(codePoint))
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+                .toString()
+                .toLowerCase(Locale.ROOT);
     }
 
     private void validateSearchQuery(String query) {
