@@ -32,10 +32,9 @@ public class RestaurantService {
     }
 
     public List<RestaurantPreviewResponse> search(String query, Double latitude, Double longitude, int limit) {
-        validateSearchQuery(query);
+        String normalizedQuery = validateAndNormalizeSearchQuery(query);
         validateSearchCoordinates(latitude, longitude);
         validatePositive(limit);
-        String normalizedQuery = normalizeForSearch(query);
         return toPreviewResponses(
                 kakaoLocalRestaurantClient.searchByKeyword(query, latitude, longitude, limit).stream()
                         .filter(restaurant -> matchesSearchQuery(restaurant, normalizedQuery))
@@ -97,10 +96,15 @@ public class RestaurantService {
                 .toLowerCase(Locale.ROOT);
     }
 
-    private void validateSearchQuery(String query) {
+    private String validateAndNormalizeSearchQuery(String query) {
         if (!StringUtils.hasText(query)) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
+        String normalizedQuery = normalizeForSearch(query);
+        if (normalizedQuery.isEmpty()) {
+            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+        }
+        return normalizedQuery;
     }
 
     private void validateSearchCoordinates(Double latitude, Double longitude) {
