@@ -22,6 +22,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import com.matstar.support.TestDatabaseCleaner;
 
+import java.sql.Timestamp;
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -262,7 +265,7 @@ class AuthControllerTest {
         AuthSession session = loginAndGetSession("kakao-token-refresh");
 
         // when
-        mockMvc.perform(post("/api/auth/refresh")
+        String responseBody = mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
                 // then
@@ -270,9 +273,40 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.accessToken").exists())
                 .andExpect(jsonPath("$.content.refreshToken").exists())
-                .andExpect(jsonPath("$.content.profile.id").value(session.profileId()));
+                .andExpect(jsonPath("$.content.profile.id").value(session.profileId()))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         assertThat(refreshTokenRepository.countByProfileIdAndRevokedAtIsNull(session.profileId())).isEqualTo(1);
+        assertThat(objectMapper.readTree(responseBody).path("content").path("refreshToken").asText())
+                .isNotEqualTo(session.refreshToken());
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("만료된 refresh token은 재발급을 거부한다")
+    void refreshRejectsExpiredToken() throws Exception {
+        // given
+        AuthSession session = loginAndGetSession("kakao-token-expired-refresh");
+        jdbcTemplate.update(
+                "update refresh_tokens set expires_at = ? where profile_id = ?",
+                Timestamp.from(Instant.now().minusSeconds(1)),
+                session.profileId()
+        );
+
+        // when
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                // then
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
     @Test

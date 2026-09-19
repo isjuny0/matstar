@@ -151,6 +151,35 @@ class MeControllerTest {
     }
 
     @Test
+    @DisplayName("탈퇴한 외부 계정은 다시 로그인하면 새 프로필을 만든다")
+    void loginAfterAccountDeletionCreatesNewProfile() throws Exception {
+        // given
+        String externalToken = "friend-account-delete-relogin";
+        AuthSession deletedAccount = loginAndGetSession(externalToken);
+
+        mockMvc.perform(delete("/api/me")
+                        .header("Authorization", "Bearer " + deletedAccount.accessToken()))
+                .andExpect(status().isOk());
+
+        // when
+        String responseBody = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new SocialLoginRequest(AuthProvider.KAKAO, externalToken))))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.createdProfile").value(true))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        Long newProfileId = objectMapper.readTree(responseBody).path("content").path("profile").path("id").asLong();
+        assertThat(newProfileId).isNotEqualTo(deletedAccount.profileId());
+        assertThat(profileRepository.count()).isEqualTo(1);
+        assertThat(authIdentityRepository.count()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("Apple 계정을 탈퇴하면 Apple refresh token을 삭제하고 인증 철회를 요청한다")
     void deleteAppleAccountRevokesAppleAuthorization() throws Exception {
         // given
