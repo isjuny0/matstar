@@ -29,8 +29,7 @@ public class AuthController {
                 authService.login(
                         request.provider(),
                         request.externalToken(),
-                        request.appleDisplayName(),
-                        request.appleAuthorizationCode()
+                        request.nickname()
                 )
         );
     }

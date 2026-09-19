@@ -10,10 +10,6 @@ public record AuthProperties(
         String issuer,
         Duration tokenTtl,
         Duration refreshTokenTtl,
-        String appleClientId,
-        String appleTeamId,
-        String appleKeyId,
-        String applePrivateKey,
-        String appleTokenEncryptionKey
+        String appleClientId
 ) {
 }

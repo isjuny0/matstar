@@ -82,10 +82,6 @@ class JwtTokenServiceTest {
                 "test-issuer",
                 Duration.ofHours(1),
                 Duration.ofDays(30),
-                null,
-                null,
-                null,
-                null,
                 null
         );
         return new JwtTokenService(authProperties, new ObjectMapper(), profileRepository);

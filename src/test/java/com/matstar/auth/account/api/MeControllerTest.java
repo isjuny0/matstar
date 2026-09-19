@@ -5,8 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.token.api.RefreshTokenRequest;
 import com.matstar.auth.login.dto.SocialLoginRequest;
 import com.matstar.auth.login.domain.AuthProvider;
-import com.matstar.auth.login.infra.LocalAppleTokenClient;
-import com.matstar.auth.login.repository.AppleRefreshTokenRepository;
 import com.matstar.auth.identity.repository.AuthIdentityRepository;
 import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.friend.repository.FollowRepository;
@@ -78,18 +76,11 @@ class MeControllerTest {
     private RestaurantRepository restaurantRepository;
 
     @Autowired
-    private AppleRefreshTokenRepository appleRefreshTokenRepository;
-
-    @Autowired
-    private LocalAppleTokenClient localAppleTokenClient;
-
-    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void setUp() {
         TestDatabaseCleaner.clean(jdbcTemplate);
-        localAppleTokenClient.clear();
     }
 
     @Test
@@ -180,45 +171,33 @@ class MeControllerTest {
     }
 
     @Test
-    @DisplayName("Apple 계정을 탈퇴하면 Apple refresh token을 삭제하고 인증 철회를 요청한다")
-    void deleteAppleAccountRevokesAppleAuthorization() throws Exception {
+    @DisplayName("Apple 계정은 탈퇴 후 닉네임을 다시 입력하면 새 프로필을 만든다")
+    void appleLoginAfterAccountDeletionCreatesNewProfileWithNickname() throws Exception {
         // given
-        AuthSession owner = loginAppleAndGetSession("apple-token-delete", "apple-code-delete", "Apple 사용자");
+        AuthSession deletedAccount = loginAppleAndGetSession("apple-token-delete", "Apple 사용자");
 
-        assertThat(appleRefreshTokenRepository.count()).isEqualTo(1);
+        mockMvc.perform(delete("/api/me")
+                        .header("Authorization", "Bearer " + deletedAccount.accessToken()))
+                .andExpect(status().isOk());
 
         // when
-        mockMvc.perform(delete("/api/me")
-                        .header("Authorization", "Bearer " + owner.accessToken()))
+        String responseBody = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new SocialLoginRequest(
+                                AuthProvider.APPLE,
+                                "apple-token-delete",
+                                "재가입 사용자"
+                        ))))
                 // then
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SUCCESS"));
+                .andExpect(jsonPath("$.content.createdProfile").value(true))
+                .andExpect(jsonPath("$.content.profile.nickname").value("재가입 사용자"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
-        assertThat(appleRefreshTokenRepository.count()).isZero();
-        assertThat(localAppleTokenClient.revokedRefreshTokens()).containsExactly("apple-refresh-delete");
-    }
-
-    @Test
-    @DisplayName("손상된 Apple refresh token이 있어도 계정 탈퇴를 완료한다")
-    void deleteAppleAccountCompletesWhenRefreshTokenDecryptionFails() throws Exception {
-        // given
-        AuthSession owner = loginAppleAndGetSession("apple-token-corrupted", "apple-code-corrupted", "Apple 사용자");
-        jdbcTemplate.update(
-                "update apple_refresh_tokens set encrypted_refresh_token = ? where profile_id = ?",
-                "corrupted-refresh-token",
-                owner.profileId()
-        );
-
-        // when
-        mockMvc.perform(delete("/api/me")
-                        .header("Authorization", "Bearer " + owner.accessToken()))
-                // then
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SUCCESS"));
-
-        assertThat(profileRepository.findById(owner.profileId())).isEmpty();
-        assertThat(appleRefreshTokenRepository.count()).isZero();
-        assertThat(localAppleTokenClient.revokedRefreshTokens()).isEmpty();
+        Long newProfileId = objectMapper.readTree(responseBody).path("content").path("profile").path("id").asLong();
+        assertThat(newProfileId).isNotEqualTo(deletedAccount.profileId());
     }
 
     private Long postRating(String accessToken, Long restaurantId, String idempotencyKey) throws Exception {
@@ -265,12 +244,11 @@ class MeControllerTest {
         return loginAndGetSession(request);
     }
 
-    private AuthSession loginAppleAndGetSession(String externalToken, String authorizationCode, String displayName) throws Exception {
+    private AuthSession loginAppleAndGetSession(String externalToken, String nickname) throws Exception {
         SocialLoginRequest request = new SocialLoginRequest(
                 AuthProvider.APPLE,
                 externalToken,
-                displayName,
-                authorizationCode
+                nickname
         );
 
         return loginAndGetSession(request);
