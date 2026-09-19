@@ -28,6 +28,7 @@ public class AuthService {
     private final List<SocialTokenVerifier> socialTokenVerifiers;
     private final AuthIdentityService authIdentityService;
     private final RefreshTokenService refreshTokenService;
+    private final AppleAuthorizationService appleAuthorizationService;
     private Map<AuthProvider, SocialTokenVerifier> tokenVerifiers;
 
     @PostConstruct
@@ -39,23 +40,34 @@ public class AuthService {
     }
 
     public AuthLoginResponse login(AuthProvider provider, String externalToken) {
-        return login(provider, externalToken, null);
+        return login(provider, externalToken, null, null);
     }
 
     public AuthLoginResponse login(
             AuthProvider provider,
             String externalToken,
-            String nickname
+            String nickname,
+            String appleAuthorizationCode
     ) {
         SocialTokenVerifier verifier = resolveTokenVerifier(provider);
         SocialPrincipal principal = verifier.verify(externalToken);
         Optional<AuthIdentityEntity> existingIdentity = findExistingIdentity(provider, principal);
+        String pendingAppleRefreshToken = verifyAppleAuthorizationBeforeProfileCreation(
+                provider,
+                existingIdentity.map(identity -> identity.getProfile().getId()).orElse(null),
+                principal,
+                verifier,
+                appleAuthorizationCode
+        );
         LoginIdentityResult loginIdentity = existingIdentity
                 .map(identity -> new LoginIdentityResult(identity, false))
                 .orElseGet(() -> createIdentity(provider, principal, nickname));
         ProfileEntity profile = loginIdentity.identity().getProfile();
 
         validateActiveProfile(profile);
+        if (pendingAppleRefreshToken != null) {
+            appleAuthorizationService.storeRefreshToken(profile.getId(), pendingAppleRefreshToken);
+        }
         return refreshTokenService.issueLoginResponse(profile, provider, loginIdentity.createdProfile());
     }
 
@@ -125,6 +137,24 @@ public class AuthService {
         if (!profile.isActive()) {
             throw new ApiException(GlobalErrorCode.FORBIDDEN);
         }
+    }
+
+    private String verifyAppleAuthorizationBeforeProfileCreation(
+            AuthProvider provider,
+            Long existingProfileId,
+            SocialPrincipal principal,
+            SocialTokenVerifier verifier,
+            String appleAuthorizationCode
+    ) {
+        if (provider != AuthProvider.APPLE) {
+            return null;
+        }
+        return appleAuthorizationService.exchangeRefreshTokenForLogin(
+                existingProfileId,
+                principal.subject(),
+                appleAuthorizationCode,
+                verifier
+        );
     }
 
     private record LoginIdentityResult(

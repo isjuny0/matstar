@@ -65,7 +65,11 @@ class AppleSocialTokenVerifierTest {
                 "matstar",
                 Duration.ofHours(1),
                 Duration.ofDays(30),
-                "com.matstar.Matstar"
+                "com.matstar.Matstar",
+                null,
+                null,
+                null,
+                null
         );
     }
 }

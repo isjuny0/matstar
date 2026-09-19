@@ -5,7 +5,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.matstar.auth.login.dto.SocialLoginRequest;
 import com.matstar.auth.token.api.RefreshTokenRequest;
 import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.login.infra.LocalAppleTokenClient;
 import com.matstar.auth.identity.repository.AuthIdentityRepository;
+import com.matstar.auth.login.repository.AppleRefreshTokenRepository;
 import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.auth.token.repository.RefreshTokenRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -50,11 +52,18 @@ class AuthControllerTest {
     private RefreshTokenRepository refreshTokenRepository;
 
     @Autowired
+    private AppleRefreshTokenRepository appleRefreshTokenRepository;
+
+    @Autowired
+    private LocalAppleTokenClient localAppleTokenClient;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void setUp() {
         TestDatabaseCleaner.clean(jdbcTemplate);
+        localAppleTokenClient.clear();
     }
 
     @Test
@@ -114,11 +123,14 @@ class AuthControllerTest {
         SocialLoginRequest firstRequest = new SocialLoginRequest(
                 AuthProvider.APPLE,
                 "apple-token-123",
-                "Apple 사용자"
+                "Apple 사용자",
+                "apple-code-123"
         );
         SocialLoginRequest repeatedRequest = new SocialLoginRequest(
                 AuthProvider.APPLE,
-                "apple-token-123"
+                "apple-token-123",
+                null,
+                "apple-code-123"
         );
 
         // when
@@ -142,13 +154,19 @@ class AuthControllerTest {
         assertThat(authIdentityRepository.findAll())
                 .singleElement()
                 .satisfies(identity -> assertThat(identity.getProvider()).isEqualTo(AuthProvider.APPLE.name()));
+        assertThat(appleRefreshTokenRepository.count()).isEqualTo(1);
     }
 
     @Test
     @DisplayName("Apple 신규 로그인에 닉네임이 없으면 입력을 요구한다")
     void appleLoginRequiresNicknameForNewProfile() throws Exception {
         // given
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.APPLE, "apple-token-fallback");
+        SocialLoginRequest request = new SocialLoginRequest(
+                AuthProvider.APPLE,
+                "apple-token-fallback",
+                null,
+                "apple-code-fallback"
+        );
 
         // when / then
         mockMvc.perform(post("/api/auth/login")
@@ -158,6 +176,48 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.code").value("APPLE_NICKNAME_REQUIRED"));
 
         assertThat(profileRepository.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("Apple refresh token이 없는 로그인에 인증 코드가 없으면 요청을 거부한다")
+    void appleLoginRequiresAuthorizationCodeWhenRefreshTokenIsMissing() throws Exception {
+        // given
+        SocialLoginRequest request = new SocialLoginRequest(
+                AuthProvider.APPLE,
+                "apple-token-code-required",
+                "Apple 사용자"
+        );
+
+        // when / then
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("APPLE_AUTHORIZATION_CODE_REQUIRED"));
+
+        assertThat(profileRepository.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("Apple identity token과 authorization code의 사용자가 다르면 로그인을 거부한다")
+    void appleLoginRejectsMismatchedAuthorizationCodeIdentity() throws Exception {
+        // given
+        SocialLoginRequest request = new SocialLoginRequest(
+                AuthProvider.APPLE,
+                "apple-token-user-a",
+                "Apple 사용자",
+                "apple-code-user-b"
+        );
+
+        // when / then
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+        assertThat(profileRepository.count()).isZero();
+        assertThat(appleRefreshTokenRepository.count()).isZero();
     }
 
     @Test
