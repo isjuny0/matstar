@@ -11,6 +11,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -33,6 +34,14 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ResponseDto<Void>> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
+        ErrorCode errorCode = GlobalErrorCode.BAD_REQUEST;
+        return ResponseEntity
+                .status(errorCode.getHttpStatus())
+                .body(ResponseDto.ofFailure(errorCode.getErrorCode(), errorCode.getMessage()));
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ResponseDto<Void>> handleHandlerMethodValidationException(HandlerMethodValidationException ex) {
         ErrorCode errorCode = GlobalErrorCode.BAD_REQUEST;
         return ResponseEntity
                 .status(errorCode.getHttpStatus())

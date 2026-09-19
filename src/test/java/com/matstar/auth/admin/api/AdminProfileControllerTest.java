@@ -124,6 +124,24 @@ class AdminProfileControllerTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
+    @Test
+    @DisplayName("0 이하 프로필 ID는 정지하거나 해제할 수 없다")
+    void rejectNonPositiveProfileId() throws Exception {
+        // given
+
+        // when
+        mockMvc.perform(patch("/api/admin/profiles/{profileId}/suspend", 0)
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+
+        mockMvc.perform(patch("/api/admin/profiles/{profileId}/activate", -1)
+                        .with(AdminTestSession.login(mockMvc, objectMapper)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
     private AuthSession loginAndGetSession(String externalToken) throws Exception {
         String requestBody = """
                 {
