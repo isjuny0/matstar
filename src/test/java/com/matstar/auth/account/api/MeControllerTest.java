@@ -180,8 +180,8 @@ class MeControllerTest {
     }
 
     @Test
-    @DisplayName("Apple 계정은 탈퇴 후 닉네임을 다시 입력하면 새 프로필을 만든다")
-    void appleLoginAfterAccountDeletionCreatesNewProfileWithNickname() throws Exception {
+    @DisplayName("Apple 계정은 탈퇴 후 새 표시명으로 다시 로그인하면 새 프로필을 만든다")
+    void appleLoginAfterAccountDeletionCreatesNewProfileWithDisplayName() throws Exception {
         // given
         AuthSession deletedAccount = loginAppleAndGetSession(
                 "apple-token-delete",

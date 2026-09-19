@@ -117,7 +117,7 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("Apple 로그인은 요청 닉네임으로 프로필을 생성하고 재로그인에 재사용한다")
+    @DisplayName("Apple 로그인은 요청 표시명으로 프로필을 생성하고 재로그인에 재사용한다")
     void appleLoginCreatesAndReusesProfile() throws Exception {
         // given
         SocialLoginRequest firstRequest = new SocialLoginRequest(
@@ -158,8 +158,8 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("Apple 신규 로그인에 닉네임이 없으면 입력을 요구한다")
-    void appleLoginRequiresNicknameForNewProfile() throws Exception {
+    @DisplayName("Apple 신규 로그인에 표시명이 없으면 이름 입력을 요구한다")
+    void appleLoginRequiresDisplayNameForNewProfile() throws Exception {
         // given
         SocialLoginRequest request = new SocialLoginRequest(
                 AuthProvider.APPLE,
@@ -173,7 +173,7 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("APPLE_NICKNAME_REQUIRED"));
+                .andExpect(jsonPath("$.code").value("APPLE_DISPLAY_NAME_REQUIRED"));
 
         assertThat(profileRepository.count()).isZero();
     }

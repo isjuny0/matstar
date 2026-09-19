@@ -46,7 +46,7 @@ public class AuthService {
     public AuthLoginResponse login(
             AuthProvider provider,
             String externalToken,
-            String nickname,
+            String appleDisplayName,
             String appleAuthorizationCode
     ) {
         SocialTokenVerifier verifier = resolveTokenVerifier(provider);
@@ -61,7 +61,7 @@ public class AuthService {
         );
         LoginIdentityResult loginIdentity = existingIdentity
                 .map(identity -> new LoginIdentityResult(identity, false))
-                .orElseGet(() -> createIdentity(provider, principal, nickname));
+                .orElseGet(() -> createIdentity(provider, principal, appleDisplayName));
         ProfileEntity profile = loginIdentity.identity().getProfile();
 
         validateActiveProfile(profile);
@@ -92,9 +92,9 @@ public class AuthService {
     private LoginIdentityResult createIdentity(
             AuthProvider provider,
             SocialPrincipal principal,
-            String nickname
+            String appleDisplayName
     ) {
-        String resolvedNickname = resolveNickname(provider, principal, nickname);
+        String resolvedNickname = resolveNickname(provider, principal, appleDisplayName);
         ProfileEntity profile = new ProfileEntity(
                 resolvedNickname,
                 principal.avatarUrl(),
@@ -117,17 +117,17 @@ public class AuthService {
         }
     }
 
-    private String resolveNickname(AuthProvider provider, SocialPrincipal principal, String nickname) {
+    private String resolveNickname(AuthProvider provider, SocialPrincipal principal, String appleDisplayName) {
         String providerNickname = principal.nickname();
         if (providerNickname != null && !providerNickname.isBlank()) {
             return providerNickname.trim();
         }
 
         if (provider == AuthProvider.APPLE) {
-            if (nickname != null && !nickname.isBlank()) {
-                return nickname.trim();
+            if (appleDisplayName != null && !appleDisplayName.isBlank()) {
+                return appleDisplayName.trim();
             }
-            throw new ApiException(GlobalErrorCode.APPLE_NICKNAME_REQUIRED);
+            throw new ApiException(GlobalErrorCode.APPLE_DISPLAY_NAME_REQUIRED);
         }
 
         throw new ApiException(GlobalErrorCode.BAD_REQUEST);
