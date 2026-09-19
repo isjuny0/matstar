@@ -202,7 +202,7 @@ Apple 인증 철회용 refresh token 보관 테이블.
 
 - `follower_id`
 - `following_id`
-  - `created_at`
+- `created_at`
 
 ### 제약
 
@@ -284,6 +284,8 @@ Apple 인증 철회용 refresh token 보관 테이블.
 - `target_snapshot`
 - `created_at`
 - `resolved_at`
+- `resolved_by_admin_id`
+- `resolution_note`
 
 ### 제약
 
@@ -317,7 +319,7 @@ Apple 인증 철회용 refresh token 보관 테이블.
 
 ### 용도
 
-- `POST /api/ratings` 중복 생성을 막는다.
+- 평점 생성의 중복 요청을 막는다.
 - 같은 요청 재시도에는 같은 응답 본문을 돌려준다.
 
 ## 13. `analytics_events`
@@ -334,8 +336,9 @@ Apple 인증 철회용 refresh token 보관 테이블.
 
 ### 용도
 
-- 온보딩, 평점 등록, 지도 열기, 신고 등의 퍼널을 기록한다.
+- 온보딩, 평점 등록, 지도 열기, 신고 등의 퍼널을 기록할 수 있도록 준비된 테이블이다.
 - 원문 리뷰, 정확한 위치, 토큰은 저장하지 않는다.
+- 현재 서버의 분석 이벤트 수집은 구현되어 있지 않다.
 
 ## 14. `prohibited_words`
 
@@ -362,10 +365,54 @@ Apple 인증 철회용 refresh token 보관 테이블.
 - 삭제 대신 `active = false`로 비활성화한다.
 - 초기 금칙어는 Flyway 마이그레이션으로 등록하고 이후 운영자 API로 관리한다.
 
-## 15. 관계 요약
+## 15. `admin_users`
+
+운영자 계정 테이블.
+
+### 주요 컬럼
+
+- `id`
+- `email`
+- `password_hash`
+- `created_at`
+- `last_login_at`
+
+### 제약
+
+- `email`은 유일해야 한다.
+
+### 용도
+
+- 운영자 로그인과 신고 처리 이력을 위한 계정을 관리한다.
+
+## 16. `admin_sessions`
+
+운영자 세션 테이블.
+
+### 주요 컬럼
+
+- `id`
+- `admin_user_id`
+- `token_hash`
+- `csrf_token_hash`
+- `expires_at`
+- `created_at`
+- `revoked_at`
+
+### 제약
+
+- `token_hash`는 유일해야 한다.
+
+### 용도
+
+- 운영자 세션과 CSRF 토큰을 서버에서 검증한다.
+- 만료 또는 폐기된 세션은 사용할 수 없다.
+
+## 17. 관계 요약
 
 - `auth_identities.profile_id -> profiles.id`
 - `refresh_tokens.profile_id -> profiles.id`
+- `apple_refresh_tokens.profile_id -> profiles.id`
 - `restaurants`는 독립 저장소
 - `restaurant_saves.profile_id -> profiles.id`
 - `restaurant_saves.restaurant_id -> restaurants.id`
@@ -375,4 +422,6 @@ Apple 인증 철회용 refresh token 보관 테이블.
 - `invite_links.inviter_id -> profiles.id`
 - `blocks`는 `profiles` 간 자기 참조
 - `reports.reporter_id -> profiles.id`
+- `reports.resolved_by_admin_id -> admin_users.id`
 - `idempotency_records.user_id`는 `profiles.id`와 같은 사용자 기준 키다
+- `admin_sessions.admin_user_id -> admin_users.id`
