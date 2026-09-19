@@ -95,7 +95,7 @@
 
 - 카카오 로그인은 외부 토큰 검증 후 자체 세션으로 전환한다.
 - Sign in with Apple은 Apple identity token의 서명, issuer, audience, 만료 시간을 검증한 뒤 자체 세션으로 전환한다.
-- Apple identity token의 `sub`를 계정 식별자로 사용한다. Apple 신규 가입자는 클라이언트에서 맛스타 닉네임을 직접 입력한다.
+- Apple identity token의 `sub`를 계정 식별자로 사용한다. Apple 신규 가입자는 최초 인증에서 받은 Apple 표시명을 클라이언트가 전달한다.
 - Apple authorization code를 교환해 받은 refresh token은 암호화해 보관하고, 계정 탈퇴 후 Apple 인증 연결을 철회한다.
 - JWT에는 인증에 필요한 최소 정보만 넣는다.
 - 정지된 계정은 로그인과 토큰 갱신에서 차단한다.
