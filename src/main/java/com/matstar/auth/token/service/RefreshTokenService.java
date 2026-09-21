@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -27,6 +28,7 @@ import java.util.HexFormat;
 public class RefreshTokenService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final String ACCESS_TOKEN_TYPE = "Bearer";
 
     private final AuthProperties authProperties;
     private final JwtTokenService jwtTokenService;
@@ -37,7 +39,7 @@ public class RefreshTokenService {
     public AuthLoginResponse issueLoginResponse(ProfileEntity profile, AuthProvider provider, boolean createdProfile) {
         ProfileEntity lockedProfile = profileRepository.findByIdForUpdate(profile.getId())
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
-        String refreshToken = issueRefreshToken(lockedProfile, provider);
+        String refreshToken = replaceActiveRefreshToken(lockedProfile, provider, Instant.now());
         JwtTokenService.AccessToken accessToken = jwtTokenService.createAccessToken(lockedProfile);
         return buildLoginResponse(lockedProfile, accessToken, createdProfile, refreshToken);
     }
@@ -45,21 +47,23 @@ public class RefreshTokenService {
     @Transactional
     public AuthLoginResponse refresh(String presentedRefreshToken) {
         String tokenHash = hash(presentedRefreshToken);
-        RefreshTokenEntity refreshToken = refreshTokenRepository.findByTokenHash(tokenHash)
+        RefreshTokenEntity storedToken = refreshTokenRepository.findByTokenHash(tokenHash)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
 
-        Long profileId = refreshToken.getProfile().getId();
+        Long profileId = storedToken.getProfile().getId();
+        // 프로필 상태 변경·탈퇴와 같은 순서로 프로필을 먼저 잠근다.
         ProfileEntity profile = profileRepository.findByIdForUpdate(profileId)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
         if (!profile.isActive()) {
             throw new ApiException(GlobalErrorCode.FORBIDDEN);
         }
 
-        refreshToken = loadActiveRefreshTokenForUpdate(tokenHash);
-        AuthProvider provider = AuthProvider.from(refreshToken.getProvider());
-        refreshToken.revoke(Instant.now());
+        Instant now = Instant.now();
+        storedToken = loadActiveStoredTokenForUpdate(tokenHash, now);
+        AuthProvider provider = AuthProvider.from(storedToken.getProvider());
+        storedToken.revoke(now);
 
-        String nextRefreshToken = issueRefreshToken(profile, provider);
+        String nextRefreshToken = replaceActiveRefreshToken(profile, provider, now);
         JwtTokenService.AccessToken accessToken = jwtTokenService.createAccessToken(profile);
         return buildLoginResponse(profile, accessToken, false, nextRefreshToken);
     }
@@ -75,7 +79,7 @@ public class RefreshTokenService {
         if (profileId == null) {
             throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
         }
-        refreshTokenRepository.revokeActiveByProfileId(profileId, Instant.now());
+        revokeByProfileId(profileId, Instant.now());
     }
 
     private AuthLoginResponse buildLoginResponse(
@@ -86,7 +90,7 @@ public class RefreshTokenService {
     ) {
         return new AuthLoginResponse(
                 accessToken.value(),
-                "Bearer",
+                ACCESS_TOKEN_TYPE,
                 accessToken.expiresAt(),
                 createdProfile,
                 new AuthProfileResponse(profile.getId(), profile.getNickname(), profile.getAvatarUrl()),
@@ -94,10 +98,10 @@ public class RefreshTokenService {
         );
     }
 
-    private String issueRefreshToken(ProfileEntity profile, AuthProvider provider) {
-        revokeByProfileId(profile.getId());
+    private String replaceActiveRefreshToken(ProfileEntity profile, AuthProvider provider, Instant now) {
+        revokeByProfileId(profile.getId(), now);
 
-        Instant expiresAt = Instant.now().plus(resolveRefreshTokenTtl());
+        Instant expiresAt = now.plus(resolveRefreshTokenTtl());
         String rawToken = generateTokenValue();
         RefreshTokenEntity refreshToken = new RefreshTokenEntity(
                 profile,
@@ -109,14 +113,17 @@ public class RefreshTokenService {
         return rawToken;
     }
 
-    private RefreshTokenEntity loadActiveRefreshTokenForUpdate(String tokenHash) {
-        RefreshTokenEntity refreshToken = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
+    private void revokeByProfileId(Long profileId, Instant revokedAt) {
+        refreshTokenRepository.revokeActiveByProfileId(profileId, revokedAt);
+    }
+
+    private RefreshTokenEntity loadActiveStoredTokenForUpdate(String tokenHash, Instant now) {
+        RefreshTokenEntity storedToken = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
-        Instant now = Instant.now();
-        if (refreshToken.isRevoked() || refreshToken.isExpired(now)) {
+        if (storedToken.isRevoked() || storedToken.isExpired(now)) {
             throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
         }
-        return refreshToken;
+        return storedToken;
     }
 
     private String generateTokenValue() {
@@ -129,7 +136,7 @@ public class RefreshTokenService {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception ex) {
+        } catch (NoSuchAlgorithmException ex) {
             throw new ApiException(GlobalErrorCode.INTERNAL_SERVER_ERROR);
         }
     }
