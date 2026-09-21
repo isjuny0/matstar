@@ -370,6 +370,32 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
+    @Test
+    @DisplayName("이미 철회되었거나 존재하지 않는 refresh token 로그아웃도 성공한다")
+    void logoutIsIdempotent() throws Exception {
+        // given
+        AuthSession session = loginAndGetSession("kakao-token-idempotent-logout");
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                .andExpect(status().isOk());
+
+        // when
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest("unknown-refresh-token"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+    }
+
     private AuthSession loginAndGetSession(String externalToken) throws Exception {
         SocialLoginRequest request = new SocialLoginRequest(AuthProvider.KAKAO, externalToken);
 
