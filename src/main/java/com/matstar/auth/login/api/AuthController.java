@@ -46,7 +46,7 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseDto<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
-        refreshTokenService.revoke(request.refreshToken());
+        refreshTokenService.revokeRefreshToken(request.refreshToken());
         return ResponseDto.ofSuccess(SuccessMessage.OPERATION_SUCCESS);
     }
 }

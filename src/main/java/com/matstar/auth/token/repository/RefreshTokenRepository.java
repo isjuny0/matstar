@@ -55,7 +55,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity
              where token.tokenHash = :tokenHash
                and token.revokedAt is null
             """)
-    int revokeByTokenHash(
+    int revokeIfActiveByTokenHash(
             @Param("tokenHash") String tokenHash,
             @Param("revokedAt") Instant revokedAt
     );

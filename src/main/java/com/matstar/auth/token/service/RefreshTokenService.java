@@ -70,9 +70,9 @@ public class RefreshTokenService {
     }
 
     @Transactional
-    public void revoke(String presentedRefreshToken) {
+    public void revokeRefreshToken(String presentedRefreshToken) {
         String tokenHash = hash(presentedRefreshToken);
-        refreshTokenRepository.revokeByTokenHash(tokenHash, Instant.now());
+        refreshTokenRepository.revokeIfActiveByTokenHash(tokenHash, Instant.now());
     }
 
     @Transactional
