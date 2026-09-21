@@ -2,6 +2,7 @@ package com.matstar.auth.login.api;
 
 import com.matstar.auth.login.dto.AuthLoginResponse;
 import com.matstar.auth.token.api.RefreshTokenRequest;
+import com.matstar.auth.token.dto.TokenRefreshResponse;
 import com.matstar.auth.login.dto.SocialLoginRequest;
 import com.matstar.auth.login.service.AuthService;
 import com.matstar.auth.token.service.RefreshTokenService;
@@ -36,7 +37,7 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public ResponseDto<AuthLoginResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+    public ResponseDto<TokenRefreshResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,
                 refreshTokenService.refresh(request.refreshToken())

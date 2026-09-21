@@ -297,8 +297,11 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.accessToken").exists())
+                .andExpect(jsonPath("$.content.expiresAt").exists())
                 .andExpect(jsonPath("$.content.refreshToken").exists())
-                .andExpect(jsonPath("$.content.profile.id").value(session.profileId()))
+                .andExpect(jsonPath("$.content.tokenType").doesNotExist())
+                .andExpect(jsonPath("$.content.createdProfile").doesNotExist())
+                .andExpect(jsonPath("$.content.profile").doesNotExist())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();

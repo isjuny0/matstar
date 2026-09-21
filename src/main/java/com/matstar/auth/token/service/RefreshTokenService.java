@@ -3,6 +3,7 @@ package com.matstar.auth.token.service;
 import com.matstar.auth.login.dto.AuthLoginResponse;
 import com.matstar.auth.login.dto.AuthProfileResponse;
 import com.matstar.auth.login.domain.AuthProvider;
+import com.matstar.auth.token.dto.TokenRefreshResponse;
 import com.matstar.auth.profile.entity.ProfileEntity;
 import com.matstar.auth.token.entity.RefreshTokenEntity;
 import com.matstar.auth.token.repository.RefreshTokenRepository;
@@ -45,7 +46,7 @@ public class RefreshTokenService {
     }
 
     @Transactional
-    public AuthLoginResponse refresh(String presentedRefreshToken) {
+    public TokenRefreshResponse refresh(String presentedRefreshToken) {
         String tokenHash = hash(presentedRefreshToken);
         RefreshTokenEntity storedToken = refreshTokenRepository.findByTokenHash(tokenHash)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
@@ -65,7 +66,7 @@ public class RefreshTokenService {
 
         String nextRefreshToken = replaceActiveRefreshToken(profile, provider, now);
         JwtTokenService.AccessToken accessToken = jwtTokenService.createAccessToken(profile);
-        return buildLoginResponse(profile, accessToken, false, nextRefreshToken);
+        return new TokenRefreshResponse(accessToken.value(), accessToken.expiresAt(), nextRefreshToken);
     }
 
     @Transactional
