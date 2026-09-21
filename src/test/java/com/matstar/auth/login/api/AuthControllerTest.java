@@ -3,7 +3,7 @@ package com.matstar.auth.login.api;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.matstar.auth.login.dto.SocialLoginRequest;
-import com.matstar.auth.token.api.RefreshTokenRequest;
+import com.matstar.auth.token.dto.RefreshTokenRequest;
 import com.matstar.auth.login.domain.AuthProvider;
 import com.matstar.auth.login.infra.LocalAppleTokenClient;
 import com.matstar.auth.identity.repository.AuthIdentityRepository;
