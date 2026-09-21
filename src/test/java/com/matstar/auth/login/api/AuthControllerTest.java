@@ -338,6 +338,18 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("공백 refresh token으로 갱신 요청하면 거부한다")
+    void refreshRejectsBlankRefreshToken() throws Exception {
+        // when
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(" "))))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
     @DisplayName("로그아웃하면 refresh token은 다시 사용할 수 없다")
     void logoutRevokesRefreshToken() throws Exception {
         // given
