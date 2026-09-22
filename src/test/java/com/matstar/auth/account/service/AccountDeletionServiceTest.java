@@ -2,7 +2,7 @@ package com.matstar.auth.account.service;
 
 import com.matstar.auth.identity.repository.AuthIdentityRepository;
 import com.matstar.auth.login.service.AppleAuthorizationService;
-import com.matstar.auth.login.service.AppleRevocationTaskStore;
+import com.matstar.auth.login.service.AppleRevocationTaskStateService;
 import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.auth.token.service.RefreshTokenService;
 import com.matstar.friend.repository.BlockRepository;
@@ -62,7 +62,7 @@ class AccountDeletionServiceTest {
     private AppleAuthorizationService appleAuthorizationService;
 
     @Mock
-    private AppleRevocationTaskStore appleRevocationTaskStore;
+    private AppleRevocationTaskStateService appleRevocationTaskStateService;
 
     @Mock
     private ApplicationEventPublisher applicationEventPublisher;
@@ -82,7 +82,7 @@ class AccountDeletionServiceTest {
                 idempotencyRecordRepository,
                 blockRepository,
                 appleAuthorizationService,
-                appleRevocationTaskStore,
+                appleRevocationTaskStateService,
                 applicationEventPublisher
         );
     }

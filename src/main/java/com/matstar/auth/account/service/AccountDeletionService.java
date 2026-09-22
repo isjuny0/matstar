@@ -3,7 +3,7 @@ package com.matstar.auth.account.service;
 import com.matstar.auth.token.service.RefreshTokenService;
 import com.matstar.auth.login.domain.AppleRevocationTaskCreatedEvent;
 import com.matstar.auth.login.service.AppleAuthorizationService;
-import com.matstar.auth.login.service.AppleRevocationTaskStore;
+import com.matstar.auth.login.service.AppleRevocationTaskStateService;
 import com.matstar.auth.profile.entity.ProfileEntity;
 import com.matstar.auth.identity.repository.AuthIdentityRepository;
 import com.matstar.auth.profile.repository.ProfileRepository;
@@ -38,7 +38,7 @@ public class AccountDeletionService {
     private final IdempotencyRecordRepository idempotencyRecordRepository;
     private final BlockRepository blockRepository;
     private final AppleAuthorizationService appleAuthorizationService;
-    private final AppleRevocationTaskStore appleRevocationTaskStore;
+    private final AppleRevocationTaskStateService appleRevocationTaskStateService;
     private final ApplicationEventPublisher applicationEventPublisher;
 
     @Transactional
@@ -52,7 +52,7 @@ public class AccountDeletionService {
 
         List<Long> ratingIds = ratingRepository.findIdsByProfileId(profileId);
         Optional<Long> appleRevocationTaskId = appleAuthorizationService.loadEncryptedRefreshToken(profileId)
-                .map(appleRevocationTaskStore::enqueue);
+                .map(appleRevocationTaskStateService::enqueue);
         refreshTokenService.revokeByProfileId(profileId);
         idempotencyRecordRepository.deleteByIdUserId(profileId);
         followRepository.deleteByProfileIdInEitherDirection(profileId);

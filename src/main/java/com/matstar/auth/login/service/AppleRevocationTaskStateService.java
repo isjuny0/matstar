@@ -15,7 +15,7 @@ import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
-public class AppleRevocationTaskStore {
+public class AppleRevocationTaskStateService {
 
     private static final int RETRY_BATCH_SIZE = 100;
 

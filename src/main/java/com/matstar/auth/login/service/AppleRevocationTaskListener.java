@@ -14,6 +14,6 @@ public class AppleRevocationTaskListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void processCreatedTask(AppleRevocationTaskCreatedEvent event) {
-        appleRevocationTaskService.process(event.taskId());
+        appleRevocationTaskService.processReadyTask(event.taskId());
     }
 }
