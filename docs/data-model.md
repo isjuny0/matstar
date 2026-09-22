@@ -101,6 +101,29 @@ Apple 인증 철회용 refresh token 보관 테이블.
 - Apple authorization code 교환으로 받은 refresh token을 보관한다.
 - 계정 탈퇴 후 Apple `/auth/revoke` 호출에 사용하고, 내부 계정 삭제와 함께 제거한다.
 
+## 4.2 `apple_revocation_tasks`
+
+Apple 인증 연결 철회를 재시도하기 위한 작업 테이블.
+
+### 주요 컬럼
+
+- `id`
+- `encrypted_refresh_token`
+- `status`
+- `attempt_count`
+- `next_attempt_at`
+- `processing_until`
+- `last_error`
+- `created_at`
+- `updated_at`
+
+### 제약과 처리
+
+- 탈퇴한 프로필도 철회 작업을 계속 처리할 수 있도록 `profile_id` 외래 키를 두지 않는다.
+- Apple refresh token 원문 대신 암호문만 저장한다.
+- 탈퇴 트랜잭션에서 작업을 저장하고, 커밋 뒤 철회를 시도한다.
+- 성공한 작업은 삭제한다. 실패하면 `PENDING` 상태로 재시도하며, 복호화 불가 또는 최대 시도 횟수 초과 작업은 `FAILED`로 남긴다.
+
 ## 5. `restaurants`
 
 식당 테이블.
@@ -413,6 +436,7 @@ Apple 인증 철회용 refresh token 보관 테이블.
 - `auth_identities.profile_id -> profiles.id`
 - `refresh_tokens.profile_id -> profiles.id`
 - `apple_refresh_tokens.profile_id -> profiles.id`
+- `apple_revocation_tasks`는 삭제된 프로필과 연결하지 않는 독립 작업 테이블
 - `restaurants`는 독립 저장소
 - `restaurant_saves.profile_id -> profiles.id`
 - `restaurant_saves.restaurant_id -> restaurants.id`
