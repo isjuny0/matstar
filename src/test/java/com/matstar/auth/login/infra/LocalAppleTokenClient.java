@@ -18,6 +18,7 @@ public class LocalAppleTokenClient implements AppleTokenClient {
 
     private final List<String> revokedRefreshTokens = new ArrayList<>();
     private final Set<String> exchangedAuthorizationCodes = new HashSet<>();
+    private boolean revocationFails;
 
     @Override
     public AppleTokenExchangeResult exchangeAuthorizationCode(String authorizationCode) {
@@ -34,6 +35,9 @@ public class LocalAppleTokenClient implements AppleTokenClient {
 
     @Override
     public void revokeRefreshToken(String refreshToken) {
+        if (revocationFails) {
+            throw new IllegalStateException("Apple authorization revocation failed");
+        }
         revokedRefreshTokens.add(refreshToken);
     }
 
@@ -41,8 +45,17 @@ public class LocalAppleTokenClient implements AppleTokenClient {
         return List.copyOf(revokedRefreshTokens);
     }
 
+    public void failRevocations() {
+        revocationFails = true;
+    }
+
+    public void allowRevocations() {
+        revocationFails = false;
+    }
+
     public void clear() {
         revokedRefreshTokens.clear();
         exchangedAuthorizationCodes.clear();
+        revocationFails = false;
     }
 }

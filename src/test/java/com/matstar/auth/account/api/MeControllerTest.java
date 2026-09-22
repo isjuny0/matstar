@@ -7,6 +7,9 @@ import com.matstar.auth.login.dto.SocialLoginRequest;
 import com.matstar.auth.login.domain.AuthProvider;
 import com.matstar.auth.login.infra.LocalAppleTokenClient;
 import com.matstar.auth.login.repository.AppleRefreshTokenRepository;
+import com.matstar.auth.login.repository.AppleRevocationTaskRepository;
+import com.matstar.auth.login.entity.AppleRevocationTaskStatus;
+import com.matstar.auth.login.service.AppleRevocationTaskService;
 import com.matstar.auth.identity.repository.AuthIdentityRepository;
 import com.matstar.auth.profile.repository.ProfileRepository;
 import com.matstar.friend.repository.FollowRepository;
@@ -79,6 +82,12 @@ class MeControllerTest {
 
     @Autowired
     private AppleRefreshTokenRepository appleRefreshTokenRepository;
+
+    @Autowired
+    private AppleRevocationTaskRepository appleRevocationTaskRepository;
+
+    @Autowired
+    private AppleRevocationTaskService appleRevocationTaskService;
 
     @Autowired
     private LocalAppleTokenClient localAppleTokenClient;
@@ -194,6 +203,7 @@ class MeControllerTest {
                 .andExpect(status().isOk());
 
         assertThat(appleRefreshTokenRepository.count()).isZero();
+        assertThat(appleRevocationTaskRepository.count()).isZero();
         assertThat(localAppleTokenClient.revokedRefreshTokens()).containsExactly("apple-refresh-delete");
 
         // when
@@ -241,7 +251,48 @@ class MeControllerTest {
 
         assertThat(profileRepository.findById(owner.profileId())).isEmpty();
         assertThat(appleRefreshTokenRepository.count()).isZero();
+        assertThat(appleRevocationTaskRepository.findAll())
+                .singleElement()
+                .extracting(task -> task.getStatus())
+                .isEqualTo(AppleRevocationTaskStatus.FAILED);
         assertThat(localAppleTokenClient.revokedRefreshTokens()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Apple 연결 철회가 실패하면 탈퇴는 완료하고 철회 작업을 재시도한다")
+    void deleteAppleAccountRetriesAuthorizationRevocationAfterFailure() throws Exception {
+        // given
+        AuthSession owner = loginAppleAndGetSession(
+                "apple-token-retry",
+                "apple-code-retry",
+                "Apple 사용자"
+        );
+        localAppleTokenClient.failRevocations();
+
+        // when
+        mockMvc.perform(delete("/api/me")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        assertThat(profileRepository.findById(owner.profileId())).isEmpty();
+        assertThat(appleRevocationTaskRepository.findAll())
+                .singleElement()
+                .satisfies(task -> {
+                    assertThat(task.getStatus()).isEqualTo(AppleRevocationTaskStatus.PENDING);
+                    assertThat(task.getAttemptCount()).isEqualTo(1);
+                });
+
+        localAppleTokenClient.allowRevocations();
+        jdbcTemplate.update(
+                "update apple_revocation_tasks set next_attempt_at = current_timestamp where status = 'PENDING'"
+        );
+
+        appleRevocationTaskService.retryDueTasks();
+
+        assertThat(appleRevocationTaskRepository.count()).isZero();
+        assertThat(localAppleTokenClient.revokedRefreshTokens()).containsExactly("apple-refresh-retry");
     }
 
     private Long postRating(String accessToken, Long restaurantId, String idempotencyKey) throws Exception {

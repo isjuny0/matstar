@@ -9,7 +9,6 @@ import com.matstar.auth.login.repository.AppleRefreshTokenRepository;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,7 +16,6 @@ import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class AppleAuthorizationService {
 
     private final AppleTokenClient appleTokenClient;
@@ -77,19 +75,9 @@ public class AppleAuthorizationService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<String> loadRefreshTokenForRevocation(Long profileId) {
+    public Optional<String> loadEncryptedRefreshToken(Long profileId) {
         return appleRefreshTokenRepository.findById(profileId)
-                .map(AppleRefreshTokenEntity::getEncryptedRefreshToken)
-                .flatMap(encryptedRefreshToken -> decryptForRevocation(profileId, encryptedRefreshToken));
-    }
-
-    private Optional<String> decryptForRevocation(Long profileId, String encryptedRefreshToken) {
-        try {
-            return Optional.of(appleRefreshTokenCipher.decrypt(encryptedRefreshToken));
-        } catch (RuntimeException ex) {
-            log.error("Apple refresh token decryption failed. Apple authorization revocation will be skipped: profileId={}", profileId, ex);
-            return Optional.empty();
-        }
+                .map(AppleRefreshTokenEntity::getEncryptedRefreshToken);
     }
 
     @Transactional

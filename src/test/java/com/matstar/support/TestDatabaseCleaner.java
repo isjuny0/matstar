@@ -15,6 +15,7 @@ public final class TestDatabaseCleaner {
         jdbcTemplate.execute("delete from follows");
         jdbcTemplate.execute("delete from invite_links");
         jdbcTemplate.execute("delete from refresh_tokens");
+        jdbcTemplate.execute("delete from apple_revocation_tasks");
         jdbcTemplate.execute("delete from apple_refresh_tokens");
         jdbcTemplate.execute("delete from idempotency_records");
         jdbcTemplate.execute("delete from auth_identities");
