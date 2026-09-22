@@ -213,6 +213,41 @@ class RatingControllerTest {
     }
 
     @Test
+    @DisplayName("평점 생성은 0 이하 식당 ID를 거부한다")
+    void createRatingRejectsNonPositiveRestaurantId() throws Exception {
+        // given
+        String accessToken = loginAndGetAccessToken("rating-token-invalid-restaurant-id");
+
+        // when
+        mockMvc.perform(post("/api/ratings")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("Idempotency-Key", "rating-key-restaurant-id-zero")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "restaurantId": 0,
+                                  "score": 4.0
+                                }
+                                """))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+
+        mockMvc.perform(post("/api/ratings")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("Idempotency-Key", "rating-key-restaurant-id-negative")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "restaurantId": -1,
+                                  "score": 4.0
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
     @DisplayName("깨진 JSON 바디는 요청을 거부한다")
     void createRatingRejectsMalformedJson() throws Exception {
         // given

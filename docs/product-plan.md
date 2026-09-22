@@ -95,8 +95,8 @@
 
 - 카카오 로그인은 외부 토큰 검증 후 자체 세션으로 전환한다.
 - Sign in with Apple은 Apple identity token의 서명, issuer, audience, 만료 시간을 검증한 뒤 자체 세션으로 전환한다.
-- Apple identity token의 `sub`를 계정 식별자로 사용하며, Apple 표시명은 신규 프로필 생성 시에만 사용한다. 표시명이 없는 신규 가입은 클라이언트에서 이름을 입력받아 재시도한다.
-- Apple authorization code를 교환해 받은 refresh token은 암호화해 보관하고, 계정 탈퇴 후 Apple 인증 철회를 시도한다.
+- Apple identity token의 `sub`를 계정 식별자로 사용한다. Apple 신규 가입자는 최초 인증에서 받은 Apple 표시명을 클라이언트가 전달한다.
+- Apple authorization code를 교환해 받은 refresh token은 암호화해 보관하고, 계정 탈퇴 후 Apple 인증 연결을 철회한다.
 - JWT에는 인증에 필요한 최소 정보만 넣는다.
 - 정지된 계정은 로그인과 토큰 갱신에서 차단한다.
 
@@ -114,7 +114,7 @@
 - 평점은 사용자당 식당별 1개만 저장하며, 수정 시 기존 평점을 갱신한다.
 - 점수는 `1.0 ~ 5.0`, `0.5` 단위만 허용한다.
 - 리뷰는 선택이며 공백 제거 후 100자 이하만 허용한다.
-- `POST /api/ratings`는 `Idempotency-Key`가 필수다.
+- 평점 생성 요청에는 `Idempotency-Key`가 필수다.
 - 같은 키로 같은 요청이 다시 오면 같은 결과를 돌려준다.
 - 같은 키에 다른 본문이 오면 `409 Conflict`다.
 
@@ -149,166 +149,17 @@
 
 ### 5.7 계정 / 운영
 
-- 탈퇴 시 사용자 관련 도메인 데이터를 정리하고, 보관된 Apple refresh token이 있으면 Apple 인증 철회를 시도한다. Apple authorization code 교환 결과는 최초 identity token과 동일한 Apple 사용자임을 검증한 뒤 보관한다.
+- 탈퇴 시 사용자 관련 도메인 데이터와 자체 refresh token을 정리하고, 보관된 Apple refresh token으로 Apple 인증 연결을 철회한다.
 - 운영자 정지 시 프로필과 평점은 모든 타 사용자 조회에서 제외한다.
 - 운영자 해제 시 `ACTIVE`로 되돌린다.
 
-## 6. API 계약
+## 6. API 명세서
 
-### 6.1 인증
+API 경로, 요청·응답 형식, 인증·권한 규칙은 [Notion API 명세서](https://app.notion.com/p/3de21f76795a81218c80e74fd9ddec5d?pvs=204)에서 관리한다.
 
-| 메서드 | 경로 | 요청 | 응답 |
-| --- | --- | --- | --- |
-| `POST` | `/api/auth/login` | `provider`, `externalToken`, Apple 로그인 시 `appleDisplayName`, `appleAuthorizationCode` | access token, refresh token, createdProfile |
-| `POST` | `/api/auth/refresh` | `refreshToken` | 새 access token, 새 refresh token |
-| `POST` | `/api/auth/logout` | `refreshToken` | 성공 응답 |
-| `DELETE` | `/api/me` | 인증 사용자 | 계정 탈퇴 |
+## 7. 데이터 모델
 
-### 6.2 식당
-
-| 메서드 | 경로 | 요청 | 규칙 |
-| --- | --- | --- | --- |
-| `GET` | `/api/restaurants/nearby` | `latitude`, `longitude`, `radiusMeters`, `limit` | `radiusMeters <= 200`, `limit <= 15` |
-| `GET` | `/api/restaurants/search` | `query`, `latitude?`, `longitude?`, `limit` | `limit <= 15`, 식당명 또는 세부 카테고리에 검색어가 일치하는 음식점만 반환 |
-| `GET` | `/api/locations/search` | `query`, `latitude`, `longitude` | 지도 이동용 지역 검색, 거리 정보 포함 |
-| `POST` | `/api/restaurants/resolve` | 식당 식별 정보 | 카카오 결과 기준 저장 |
-| `PUT` | `/api/restaurant-saves/{restaurantId}` | 인증 사용자 | 가고 싶은 식당 저장, 멱등 성공 |
-| `DELETE` | `/api/restaurant-saves/{restaurantId}` | 인증 사용자 | 가고 싶은 식당 저장 해제, 멱등 성공 |
-| `GET` | `/api/restaurant-saves` | `cursor?`, `limit?` | 저장 식당 최신순 목록 |
-
-### 6.3 평점
-
-| 메서드 | 경로 | 요청 | 응답 |
-| --- | --- | --- | --- |
-| `GET` | `/api/ratings/me` | `cursor?`, `size?` | 내 평점 최신순 커서 목록, 전체 개수·평균 포함 |
-| `GET` | `/api/ratings/restaurants/{restaurantId}` | 인증 사용자 | 내 평점 + 친구 평점 |
-| `POST` | `/api/ratings` | `Idempotency-Key`, 평점 생성 본문 | 생성된 평점 |
-| `PATCH` | `/api/ratings/{ratingId}` | 수정 본문 | 수정된 평점 |
-| `DELETE` | `/api/ratings/{ratingId}` | 인증 사용자 | 삭제 성공 |
-
-### 6.4 지도
-
-| 메서드 | 경로 | 요청 | 응답 |
-| --- | --- | --- | --- |
-| `GET` | `/api/map/ratings` | `bbox`, `cursor?`, `category?`, `limit?` | 지도 핀 페이지 |
-
-지도 핀 응답은 최소한 아래 정보를 포함한다.
-
-- `restaurantId`
-- `name`
-- `category`
-- `latitude`
-- `longitude`
-- `regionKey`
-- `averageScore`
-
-응답은 `MapRatingPageResponse { items, nextCursor, hasNext }` 형태다.
-
-### 6.5 친구 / 차단 / 신고 / 운영
-
-| 메서드 | 경로 | 요청 | 응답 |
-| --- | --- | --- | --- |
-| `GET` | `/api/follows` | 인증 사용자 | 친구 목록 |
-| `GET` | `/api/feed` | `cursor?`, `size?` | 내 평점 + 친구 평점 통합 최신순 목록 |
-| `GET` | `/api/feed/friends` | `cursor?`, `limit?` | 친구 평점 최신순 목록 |
-| `DELETE` | `/api/follows/{friendProfileId}` | 인증 사용자 | 친구 해제 |
-| `POST` | `/api/invites` | 인증 사용자 | 활성 초대 링크 생성 또는 기존 링크 조회 |
-| `GET` | `/api/invites/current` | 인증 사용자 | 현재 활성 초대 링크 조회 |
-| `POST` | `/api/invites/{token}/accept` | 인증 사용자 | 초대 수락 |
-| `DELETE` | `/api/invites/{token}` | 인증 사용자 | 초대 철회 |
-| `GET` | `/api/blocks` | 인증 사용자 | 차단 목록 |
-| `POST` | `/api/blocks/{userId}` | 인증 사용자 | 차단 |
-| `DELETE` | `/api/blocks/{userId}` | 인증 사용자 | 차단 해제 |
-| `POST` | `/api/reports` | 신고 본문 | 신고 접수 |
-| `POST` | `/api/admin/auth/login` | 이메일, 비밀번호 | 관리자 세션 생성 |
-| `POST` | `/api/admin/auth/logout` | 관리자 세션 | 관리자 세션 폐기 |
-| `GET` | `/api/admin/auth/me` | 관리자 세션 | 현재 관리자 조회 |
-| `PATCH` | `/api/admin/profiles/{profileId}/suspend` | 관리자 세션 | 정지 |
-| `PATCH` | `/api/admin/profiles/{profileId}/activate` | 관리자 세션 | 해제 |
-| `DELETE` | `/api/admin/ratings/{ratingId}` | 관리자 세션 | 신고 대상 평점 삭제 |
-| `PATCH` | `/api/admin/reports/{reportId}/resolve` | 관리자 세션, 조치 본문 | 신고 조치 및 종료 |
-| `GET` | `/api/admin/prohibited-words` | 관리자 세션 | 금칙어 목록 |
-| `POST` | `/api/admin/prohibited-words` | 관리자 세션, 금칙어 본문 | 금칙어 등록 |
-| `PATCH` | `/api/admin/prohibited-words/{prohibitedWordId}` | 관리자 세션, 수정 본문 | 금칙어 문구 / 활성 상태 수정 |
-
-- 관리자 상태 변경 요청은 로그인 응답의 CSRF 토큰을 `X-CSRF-Token` 헤더로 함께 전달한다.
-
-## 7. 데이터 계약
-
-### 7.1 `profiles`
-
-- `status`: `ACTIVE`, `SUSPENDED`
-- `nickname`, `avatar_url`는 표시용
-- 정지된 프로필은 모든 타 사용자 조회에서 제외한다
-
-### 7.2 `restaurants`
-
-- `provider`, `provider_place_id`는 유일해야 한다
-- `category_key`는 필터용 표준 카테고리
-- `category`는 화면 표시용
-- `address`는 도로명 주소 또는 기본 주소
-- `cadastral_address`는 지번 주소
-- `latitude`, `longitude`는 지도 표시용 좌표
-- `regionKey`는 저장 컬럼이 아니라 응답에서 `address` / `cadastral_address`로부터 계산한다
-
-### 7.3 `ratings`
-
-- `(user_id, restaurant_id)`는 유일해야 한다
-- `score`, `review`, `visited_at`, `created_at`를 저장한다
-- 삭제는 물리 삭제다
-- 내 평점 목록은 `visitedAt DESC`, `ratingId DESC` 복합 커서로 조회한다
-
-### 7.4 `restaurant_saves`
-
-- `(profile_id, restaurant_id)`는 유일해야 한다
-- 평점과 독립적으로 저장한다
-- 목록은 최신 저장순 커서 조회를 사용한다
-
-### 7.5 `follows`
-
-- 상태값은 두지 않는다
-- 관계 존재 여부만 본다
-- 초대 수락 시 양방향 레코드를 만든다
-
-### 7.6 `invite_links`
-
-- 기본 만료는 72시간
-- 기본 최대 사용 수는 10
-- `revoked_at`이 있으면 사용 불가
-- 사용자당 활성 링크는 하나만 유지하며, 생성 요청은 기존 활성 링크를 반환한다
-- 이미 연결된 사용자는 멱등 성공으로 처리한다
-
-### 7.7 `blocks`
-
-- 차단은 방향성이 있다
-- 양방향 노출 차단은 서비스 계층에서 함께 판정한다
-- 차단된 사용자끼리는 재연결할 수 없다
-
-### 7.8 `reports`
-
-- `reporter_id`, `target_type`, `target_id` 조합은 중복 신고를 막는다
-- `target_snapshot`은 계정이 유지되는 동안 신고 검토용으로만 사용한다
-- 계정 탈퇴 시 신고자·대상 사용자·대상 평점과 연결된 신고 레코드를 모두 삭제한다
-- 신고 메일은 신고 ID와 생성 시각만 전달하며 대상 스냅샷을 포함하지 않는다
-- 상태는 `pending`, `reviewing`, `resolved`, `dismissed`
-
-### 7.9 `idempotency_records`
-
-- 평점 생성 중복 요청을 막는다
-- `request_hash`, `response_body`, `expires_at`를 저장한다
-- TTL은 24시간
-- 만료 레코드는 정리 작업으로 삭제한다
-
-### 7.10 `refresh_tokens`
-
-- refresh token은 서버에서 관리한다
-- 로그아웃과 새 토큰 발급 시 이전 토큰은 무효화한다
-- 정지 또는 탈퇴 시 토큰은 더 이상 사용할 수 없다
-
-### 7.11 `apple_refresh_tokens`
-
-- Apple authorization code 교환으로 받은 refresh token을 AES-GCM 암호화해 보관한다.
-- 계정 탈퇴 시 내부 저장 값을 삭제하고, 커밋 후 Apple 인증 철회를 시도한다.
+테이블 구조, 제약, 관계, 보존 정책은 [데이터 모델](data-model.md)에서 관리한다.
 
 ## 8. 보안 / 개인정보
 
@@ -395,7 +246,7 @@
 
 이 문서가 실제 구현과 다르면 우선 수정 대상은 아래 순서다.
 
-1. API 계약
+1. Notion API 명세서
 2. 데이터 계약
 3. 보안 / 개인정보
 4. 일정

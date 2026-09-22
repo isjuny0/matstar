@@ -68,20 +68,17 @@
 | 위치 검색 | 주소 검색 중심 |
 | 운영 방식 | 1인 개발 기준의 모듈형 모놀리스 |
 
-## 주요 API
+## 주요 기능
 
-| 영역 | 대표 경로 |
+| 영역 | 제공 기능 |
 | --- | --- |
-| 인증 | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout` |
-| 내 계정 | `DELETE /api/me` |
-| 식당 | `GET /api/restaurants/nearby`, `GET /api/restaurants/search`, `GET /api/locations/search`, `PUT /api/restaurant-saves/:restaurantId` |
-| 평점 | `POST /api/ratings`, `PATCH /api/ratings/:id`, `DELETE /api/ratings/:id`, `GET /api/ratings/me` |
-| 식당별 평점 | `GET /api/ratings/restaurants/:restaurantId` |
-| 지도 평점 | `GET /api/map/ratings` |
-| 친구 | `GET /api/feed`, `GET /api/feed/friends`, `POST /api/invites`, `GET /api/invites/current`, `POST /api/invites/:token/accept`, `DELETE /api/follows/:userId` |
-| 차단 | `POST /api/blocks/:userId`, `DELETE /api/blocks/:userId`, `GET /api/blocks` |
-| 신고 | `POST /api/reports` |
-| 운영자 | `/admin` 신고 운영 화면, 사용자 정지·해제, 신고 대상 평점 삭제, 리뷰 금칙어 목록·등록·수정 |
+| 인증 | 카카오·Apple 로그인, 토큰 갱신, 로그아웃, 계정 탈퇴 |
+| 식당 | 주변 식당·키워드·지역 검색, 선택 식당 저장, 가고 싶은 식당 관리 |
+| 평점 | 생성·수정·삭제, 내 평점과 식당별 평점 조회 |
+| 지도 | 지도 영역의 평점 핀 조회와 카테고리 필터 |
+| 친구 | 초대 링크 연결, 친구 해제, 통합 피드와 친구 활동 피드 |
+| 차단·신고 | 사용자 차단과 해제, 신고 접수 |
+| 운영자 | 신고 운영 화면, 사용자 정지·해제, 신고 대상 평점 삭제, 금칙어 관리 |
 
 ## 기술 스택
 
@@ -96,9 +93,10 @@
 
 ## 문서
 
-- [API 계약](docs/API-계약.md)
-- [데이터 모델](docs/데이터-모델.md)
-- [개발 계획](docs/개발-계획서.md)
+- [API 명세서](https://app.notion.com/p/3de21f76795a81218c80e74fd9ddec5d?pvs=204)
+- [데이터 모델](docs/data-model.md)
+- [개발 계획](docs/product-plan.md)
+- [개발 규칙](docs/development-guidelines.md)
 
 ## 개발 원칙
 
@@ -116,7 +114,7 @@
 - [x] 친구 / 차단 / 신고 / 탈퇴 흐름
 - [x] 관리자 신고 운영 화면
 - [x] 테스트 정리 및 CI 통과 기준 정비
-- [x] Sign in with Apple 인증, 신규 가입 이름 보완, 탈퇴 시 Apple 인증 철회
+- [x] Sign in with Apple 인증, 신규 가입 표시명 처리, 탈퇴 시 Apple 인증 철회
 - [ ] iOS 클라이언트와의 최종 계약 동기화
 - [ ] 베타 운영용 점검 항목 정리
 

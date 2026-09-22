@@ -3,7 +3,7 @@ package com.matstar.auth.login.api;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.matstar.auth.login.dto.SocialLoginRequest;
-import com.matstar.auth.token.api.RefreshTokenRequest;
+import com.matstar.auth.token.dto.RefreshTokenRequest;
 import com.matstar.auth.login.domain.AuthProvider;
 import com.matstar.auth.login.infra.LocalAppleTokenClient;
 import com.matstar.auth.identity.repository.AuthIdentityRepository;
@@ -21,6 +21,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import com.matstar.support.TestDatabaseCleaner;
+
+import java.sql.Timestamp;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -114,7 +117,7 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("Apple 로그인은 최초 표시명으로 프로필을 생성하고 재로그인에 재사용한다")
+    @DisplayName("Apple 로그인은 요청 표시명으로 프로필을 생성하고 재로그인에 재사용한다")
     void appleLoginCreatesAndReusesProfile() throws Exception {
         // given
         SocialLoginRequest firstRequest = new SocialLoginRequest(
@@ -158,7 +161,12 @@ class AuthControllerTest {
     @DisplayName("Apple 신규 로그인에 표시명이 없으면 이름 입력을 요구한다")
     void appleLoginRequiresDisplayNameForNewProfile() throws Exception {
         // given
-        SocialLoginRequest request = new SocialLoginRequest(AuthProvider.APPLE, "apple-token-fallback");
+        SocialLoginRequest request = new SocialLoginRequest(
+                AuthProvider.APPLE,
+                "apple-token-fallback",
+                null,
+                "apple-code-fallback"
+        );
 
         // when / then
         mockMvc.perform(post("/api/auth/login")
@@ -166,6 +174,26 @@ class AuthControllerTest {
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("APPLE_DISPLAY_NAME_REQUIRED"));
+
+        assertThat(profileRepository.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("Apple refresh token이 없는 로그인에 인증 코드가 없으면 요청을 거부한다")
+    void appleLoginRequiresAuthorizationCodeWhenRefreshTokenIsMissing() throws Exception {
+        // given
+        SocialLoginRequest request = new SocialLoginRequest(
+                AuthProvider.APPLE,
+                "apple-token-code-required",
+                "Apple 사용자"
+        );
+
+        // when / then
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("APPLE_AUTHORIZATION_CODE_REQUIRED"));
 
         assertThat(profileRepository.count()).isZero();
     }
@@ -262,17 +290,63 @@ class AuthControllerTest {
         AuthSession session = loginAndGetSession("kakao-token-refresh");
 
         // when
-        mockMvc.perform(post("/api/auth/refresh")
+        String responseBody = mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.content.accessToken").exists())
+                .andExpect(jsonPath("$.content.expiresAt").exists())
                 .andExpect(jsonPath("$.content.refreshToken").exists())
-                .andExpect(jsonPath("$.content.profile.id").value(session.profileId()));
+                .andExpect(jsonPath("$.content.tokenType").doesNotExist())
+                .andExpect(jsonPath("$.content.createdProfile").doesNotExist())
+                .andExpect(jsonPath("$.content.profile").doesNotExist())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
 
         assertThat(refreshTokenRepository.countByProfileIdAndRevokedAtIsNull(session.profileId())).isEqualTo(1);
+        assertThat(objectMapper.readTree(responseBody).path("content").path("refreshToken").asText())
+                .isNotEqualTo(session.refreshToken());
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("만료된 refresh token은 재발급을 거부한다")
+    void refreshRejectsExpiredToken() throws Exception {
+        // given
+        AuthSession session = loginAndGetSession("kakao-token-expired-refresh");
+        jdbcTemplate.update(
+                "update refresh_tokens set expires_at = ? where profile_id = ?",
+                Timestamp.from(Instant.now().minusSeconds(1)),
+                session.profileId()
+        );
+
+        // when
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                // then
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("공백 refresh token으로 갱신 요청하면 거부한다")
+    void refreshRejectsBlankRefreshToken() throws Exception {
+        // when
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(" "))))
+                // then
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
     @Test
@@ -294,6 +368,32 @@ class AuthControllerTest {
                 // then
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("이미 철회되었거나 존재하지 않는 refresh token 로그아웃도 성공한다")
+    void logoutIsIdempotent() throws Exception {
+        // given
+        AuthSession session = loginAndGetSession("kakao-token-idempotent-logout");
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                .andExpect(status().isOk());
+
+        // when
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest(session.refreshToken()))))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshTokenRequest("unknown-refresh-token"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
     }
 
     private AuthSession loginAndGetSession(String externalToken) throws Exception {

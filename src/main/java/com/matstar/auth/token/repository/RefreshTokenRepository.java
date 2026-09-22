@@ -6,9 +6,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity, Long> {
@@ -20,6 +22,19 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select token from RefreshTokenEntity token where token.tokenHash = :tokenHash")
     Optional<RefreshTokenEntity> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
+
+    @Query("""
+            select token.id
+              from RefreshTokenEntity token
+             where (token.revokedAt is not null and token.revokedAt < :retentionCutoff)
+                or token.expiresAt < :retentionCutoff
+             order by token.id
+            """)
+    List<Long> findIdsEligibleForCleanup(@Param("retentionCutoff") Instant retentionCutoff, Pageable pageable);
+
+    @Modifying
+    @Query("delete from RefreshTokenEntity token where token.id in :tokenIds")
+    int deleteByIdIn(@Param("tokenIds") List<Long> tokenIds);
 
     @Modifying
     @Query("""
@@ -40,7 +55,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity
              where token.tokenHash = :tokenHash
                and token.revokedAt is null
             """)
-    int revokeByTokenHash(
+    int revokeIfActiveByTokenHash(
             @Param("tokenHash") String tokenHash,
             @Param("revokedAt") Instant revokedAt
     );
