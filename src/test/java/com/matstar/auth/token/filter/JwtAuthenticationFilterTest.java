@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.matstar.auth.profile.principal.ProfilePrincipal;
 import com.matstar.auth.token.service.JwtTokenService;
 import com.matstar.auth.token.filter.JwtAuthenticationFilter;
+import com.matstar.global.config.PublicRequestMatcher;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
 import jakarta.servlet.FilterChain;
@@ -43,7 +44,7 @@ class JwtAuthenticationFilterTest {
     @DisplayName("공개 경로는 필터가 건너뛴다")
     void filterSkipsPublicPath() throws Exception {
         // given
-        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwtTokenService, new ObjectMapper());
+        JwtAuthenticationFilter filter = createFilter();
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/auth/login");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -59,7 +60,7 @@ class JwtAuthenticationFilterTest {
     @DisplayName("잘못된 토큰은 401로 응답한다")
     void filterWritesUnauthorizedForInvalidToken() throws Exception {
         // given
-        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwtTokenService, new ObjectMapper());
+        JwtAuthenticationFilter filter = createFilter();
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/restaurants/nearby");
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer access-token");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -79,7 +80,7 @@ class JwtAuthenticationFilterTest {
     @DisplayName("유효한 토큰은 SecurityContext에 인증을 주입한다")
     void filterSetsAuthenticationForValidToken() throws Exception {
         // given
-        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwtTokenService, new ObjectMapper());
+        JwtAuthenticationFilter filter = createFilter();
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/restaurants/nearby");
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer access-token");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -95,5 +96,9 @@ class JwtAuthenticationFilterTest {
         assertThat(SecurityContextHolder.getContext().getAuthentication().getPrincipal()).isEqualTo(principal);
         assertThat(SecurityContextHolder.getContext().getAuthentication().getCredentials()).isEqualTo("access-token");
         verify(filterChain).doFilter(request, response);
+    }
+
+    private JwtAuthenticationFilter createFilter() {
+        return new JwtAuthenticationFilter(jwtTokenService, new ObjectMapper(), new PublicRequestMatcher(8080, 0));
     }
 }

@@ -29,12 +29,18 @@ services:
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       SERVER_PORT: 8080
+      SPRING_PROFILES_ACTIVE: prod
+      MANAGEMENT_SERVER_PORT: 9090
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
     depends_on:
       postgres:
         condition: service_healthy
     ports:
       # 외부 요청은 호스트 Nginx가 받고, 앱은 로컬 프록시만 허용한다.
       - "127.0.0.1:8080:8080"
+    expose:
+      # 메트릭 포트는 Docker 네트워크에서만 접근할 수 있다.
+      - "9090"
 
 volumes:
   matstar-postgres-data:
