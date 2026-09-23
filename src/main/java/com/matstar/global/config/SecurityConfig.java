@@ -7,11 +7,9 @@ import com.matstar.auth.token.filter.JwtAuthenticationFilter;
 import com.matstar.global.dto.ResponseDto;
 import com.matstar.global.exception.GlobalErrorCode;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -20,9 +18,6 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
-import org.springframework.security.web.util.matcher.OrRequestMatcher;
-import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -30,14 +25,11 @@ import java.nio.charset.StandardCharsets;
 @Configuration
 public class SecurityConfig {
 
-    private static final RequestMatcher PUBLIC_REQUEST_MATCHER = new OrRequestMatcher(
-            new AntPathRequestMatcher("/api/health", HttpMethod.GET.name()),
-            new AntPathRequestMatcher("/api/auth/**"),
-            new AntPathRequestMatcher("/api/admin/auth/login", HttpMethod.POST.name()),
-            new AntPathRequestMatcher("/admin/**"),
-            new AntPathRequestMatcher("/actuator/health"),
-            new AntPathRequestMatcher("/actuator/info")
-    );
+    private final PublicRequestMatcher publicRequestMatcher;
+
+    public SecurityConfig(PublicRequestMatcher publicRequestMatcher) {
+        this.publicRequestMatcher = publicRequestMatcher;
+    }
 
     @Bean
     public SecurityFilterChain securityFilterChain(
@@ -61,7 +53,7 @@ public class SecurityConfig {
                 .addFilterAfter(adminCsrfFilter, AdminSessionFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(PUBLIC_REQUEST_MATCHER).permitAll()
+                        .requestMatchers(publicRequestMatcher).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
@@ -73,10 +65,6 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
-    }
-
-    public static boolean isPublicRequest(HttpServletRequest request) {
-        return PUBLIC_REQUEST_MATCHER.matches(request);
     }
 
     private void writeErrorResponse(

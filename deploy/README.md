@@ -1,6 +1,7 @@
 # 배포 문서
 
 - Docker 앱 CI/CD: [CI-CD.md](CI-CD.md)
+- 운영 Prometheus·Grafana: [monitoring/README.md](monitoring/README.md)
 - 정적 웹 배포: 아래 절차
 
 ## 정적 웹 배포

@@ -5,7 +5,7 @@ import com.matstar.auth.token.service.JwtTokenService;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.ErrorCode;
 import com.matstar.global.dto.ResponseDto;
-import com.matstar.global.config.SecurityConfig;
+import com.matstar.global.config.PublicRequestMatcher;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -32,10 +32,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenService jwtTokenService;
     private final ObjectMapper objectMapper;
+    private final PublicRequestMatcher publicRequestMatcher;
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return SecurityConfig.isPublicRequest(request);
+        return publicRequestMatcher.matches(request);
     }
 
     @Override
