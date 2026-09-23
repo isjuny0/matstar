@@ -4,12 +4,13 @@
 
 ## 처음 설치
 
-1. 이 변경이 포함된 앱 이미지를 배포하고 `docker compose -f docker-compose.prod.yml ps`에서 앱과 DB가 정상인지 확인한다. 모니터링 Compose는 앱 Compose가 만든 `matstar_default` 네트워크에 연결되므로 앱을 먼저 실행해야 한다.
-2. EC2의 `deploy/monitoring/.env`를 만들고 강한 임의 문자열로 `MONITORING_DB_PASSWORD`와 `GRAFANA_ADMIN_PASSWORD`를 설정한다. `chmod 600 deploy/monitoring/.env`로 접근을 제한하고 Git에 올리지 않는다. 앱의 기존 루트 `.env`는 그대로 둔다. `bash deploy/monitoring/compose.sh config --quiet`로 필수 값이 있는지 확인한다.
-3. `bash deploy/monitoring/setup-db-user.sh`를 실행한다. 이 스크립트는 PostgreSQL에 `matstar_monitor` 전용 로그인 계정을 만들거나 비밀번호를 갱신하고, 통계 조회용 `pg_monitor` 권한을 부여한다.
-4. `bash deploy/monitoring/compose.sh up -d`로 수집기를 시작한다.
+1. `free -h`와 `df -h /`로 서버 자원을 확인한다. 앱·PostgreSQL과 함께 운영할 때는 물리 메모리를 최소 2GiB로 확보한다. 1GiB 서버에서 이미 스왑을 사용하고 있다면 모니터링 컨테이너를 시작하기 전에 서버 크기를 늘린다. 디스크 여유도 Prometheus 보관 한도(1GB)와 컨테이너 이미지 크기를 고려해 확인한다.
+2. 이 변경이 포함된 앱 이미지를 배포하고 `docker compose -f docker-compose.prod.yml ps`에서 앱과 DB가 정상인지 확인한다. 모니터링 Compose는 앱 Compose가 만든 `matstar_default` 네트워크에 연결되므로 앱을 먼저 실행해야 한다.
+3. EC2의 `deploy/monitoring/.env`를 만들고 강한 임의 문자열로 `MONITORING_DB_PASSWORD`와 `GRAFANA_ADMIN_PASSWORD`를 설정한다. `chmod 600 deploy/monitoring/.env`로 접근을 제한하고 Git에 올리지 않는다. 앱의 기존 루트 `.env`는 그대로 둔다. `bash deploy/monitoring/compose.sh config --quiet`로 필수 값이 있는지 확인한다.
+4. `bash deploy/monitoring/setup-db-user.sh`를 실행한다. 이 스크립트는 PostgreSQL에 `matstar_monitor` 전용 로그인 계정을 만들거나 비밀번호를 갱신하고, 통계 조회용 `pg_monitor` 권한을 부여한다.
+5. `bash deploy/monitoring/compose.sh up -d`로 수집기를 시작한다.
 
-운영 서버의 여유 메모리와 디스크를 확인한 뒤 실행한다. Prometheus 데이터는 7일 또는 1GB 중 먼저 도달한 한도까지 보관한다. Grafana 설정과 대시보드 변경분은 버전 관리하고, Grafana 사용자 정보·Prometheus 시계열은 Docker 볼륨에 남는다.
+Prometheus 데이터는 7일 또는 1GB 중 먼저 도달한 한도까지 보관한다. Grafana 설정과 대시보드 변경분은 버전 관리하고, Grafana 사용자 정보·Prometheus 시계열은 Docker 볼륨에 남는다.
 
 ## 확인
 
