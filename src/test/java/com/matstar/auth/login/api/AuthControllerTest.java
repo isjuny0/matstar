@@ -117,13 +117,13 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("Apple 로그인은 요청 표시명으로 프로필을 생성하고 재로그인에 재사용한다")
+    @DisplayName("Apple 로그인은 직접 입력한 닉네임으로 프로필을 생성하고 재로그인에 재사용한다")
     void appleLoginCreatesAndReusesProfile() throws Exception {
         // given
         SocialLoginRequest firstRequest = new SocialLoginRequest(
                 AuthProvider.APPLE,
                 "apple-token-123",
-                "Apple 사용자",
+                "맛스타 닉네임",
                 "apple-code-123"
         );
         SocialLoginRequest repeatedRequest = new SocialLoginRequest(
@@ -140,7 +140,7 @@ class AuthControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.createdProfile").value(true))
-                .andExpect(jsonPath("$.content.profile.nickname").value("Apple 사용자"));
+                .andExpect(jsonPath("$.content.profile.nickname").value("맛스타 닉네임"));
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -148,7 +148,7 @@ class AuthControllerTest {
                 // then
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.createdProfile").value(false))
-                .andExpect(jsonPath("$.content.profile.nickname").value("Apple 사용자"));
+                .andExpect(jsonPath("$.content.profile.nickname").value("맛스타 닉네임"));
 
         assertThat(profileRepository.count()).isEqualTo(1);
         assertThat(authIdentityRepository.findAll())
@@ -158,7 +158,7 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("Apple 신규 로그인에 표시명이 없으면 이름 입력을 요구한다")
+    @DisplayName("Apple 신규 로그인에 닉네임이 없으면 인증 코드를 사용하지 않고 입력을 요구한다")
     void appleLoginRequiresDisplayNameForNewProfile() throws Exception {
         // given
         SocialLoginRequest request = new SocialLoginRequest(
@@ -176,6 +176,19 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.code").value("APPLE_DISPLAY_NAME_REQUIRED"));
 
         assertThat(profileRepository.count()).isZero();
+
+        SocialLoginRequest retryWithNickname = new SocialLoginRequest(
+                AuthProvider.APPLE,
+                "apple-token-fallback",
+                "직접 입력한 닉네임",
+                "apple-code-fallback"
+        );
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(retryWithNickname)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.createdProfile").value(true))
+                .andExpect(jsonPath("$.content.profile.nickname").value("직접 입력한 닉네임"));
     }
 
     @Test
