@@ -22,8 +22,8 @@ public class LocationSearchService {
 
     private final KakaoLocalLocationClient kakaoLocalLocationClient;
 
-    public List<LocationSearchResponse> search(String query, double latitude, double longitude) {
-        if (query == null || query.isBlank()) {
+    public List<LocationSearchResponse> search(String query, Double latitude, Double longitude) {
+        if (query == null || query.isBlank() || (latitude == null) != (longitude == null)) {
             throw new ApiException(GlobalErrorCode.BAD_REQUEST);
         }
 
@@ -46,7 +46,7 @@ public class LocationSearchService {
                         candidate.subtitle(),
                         candidate.latitude(),
                         candidate.longitude(),
-                        calculateDistanceMeters(latitude, longitude, candidate.latitude(), candidate.longitude())
+                        latitude == null ? null : calculateDistanceMeters(latitude, longitude, candidate.latitude(), candidate.longitude())
                 ))
                 .toList();
     }
