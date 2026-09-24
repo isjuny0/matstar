@@ -25,8 +25,8 @@ public class LocationController {
     @GetMapping("/search")
     public ResponseDto<List<LocationSearchResponse>> search(
             @RequestParam @NotBlank String query,
-            @RequestParam double latitude,
-            @RequestParam double longitude
+            @RequestParam(required = false) Double latitude,
+            @RequestParam(required = false) Double longitude
     ) {
         return ResponseDto.ofSuccess(
                 SuccessMessage.OPERATION_SUCCESS,

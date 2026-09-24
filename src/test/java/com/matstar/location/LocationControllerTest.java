@@ -71,6 +71,32 @@ class LocationControllerTest {
 
     @Test
     @WithMockUser
+    @DisplayName("현재 위치 없이 지역 검색 결과를 반환한다")
+    void searchWithoutCoordinatesReturnsLocations() throws Exception {
+        // given
+        when(locationSearchService.search("부산 남구", null, null))
+                .thenReturn(List.of(new LocationSearchResponse(
+                        LocationSearchGroup.REGION,
+                        LocationSearchType.ADMINISTRATIVE_AREA,
+                        "대연동",
+                        "부산광역시 남구",
+                        35.1341,
+                        129.1001,
+                        null
+                )));
+
+        // when
+        mockMvc.perform(get("/api/locations/search").param("query", "부산 남구"))
+                // then
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].name").value("대연동"))
+                .andExpect(jsonPath("$.content[0].distanceMeters").value(org.hamcrest.Matchers.nullValue()));
+
+        verify(locationSearchService).search("부산 남구", null, null);
+    }
+
+    @Test
+    @WithMockUser
     @DisplayName("지역 검색은 공백 쿼리를 거부한다")
     void searchRejectsBlankQuery() throws Exception {
         // when

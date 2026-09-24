@@ -74,6 +74,37 @@ class LocationSearchServiceTest {
     }
 
     @Test
+    @DisplayName("현재 위치가 없으면 거리를 계산하지 않는다")
+    void searchWithoutCoordinatesOmitsDistance() {
+        // given
+        when(kakaoLocalLocationClient.searchByAddress("대연동"))
+                .thenReturn(List.of(new LocationSearchCandidate(
+                        LocationSearchType.ADMINISTRATIVE_AREA,
+                        "대연동",
+                        "부산광역시 남구",
+                        35.1341,
+                        129.1001
+                )));
+        when(kakaoLocalLocationClient.searchSubwayStations("대연동")).thenReturn(List.of());
+
+        // when
+        List<LocationSearchResponse> responses = locationSearchService.search("대연동", null, null);
+
+        // then
+        assertThat(responses).singleElement().extracting(LocationSearchResponse::distanceMeters).isNull();
+    }
+
+    @Test
+    @DisplayName("위도와 경도 중 하나만 전달하면 거부한다")
+    void searchRejectsIncompleteCoordinates() {
+        // when / then
+        assertThatThrownBy(() -> locationSearchService.search("대연동", 35.1341, null))
+                .isInstanceOf(ApiException.class)
+                .extracting("errorCode")
+                .isEqualTo(GlobalErrorCode.BAD_REQUEST);
+    }
+
+    @Test
     @DisplayName("지하철역은 주소보다 먼저 반환한다")
     void searchReturnsSubwayStationBeforeAddress() {
         // given
