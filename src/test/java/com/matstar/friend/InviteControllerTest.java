@@ -190,7 +190,8 @@ class InviteControllerTest {
                         .header("Authorization", "Bearer " + accepter.accessToken()))
                 // then
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SUCCESS"));
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.newlyConnected").value(true));
 
         assertThat(inviteLinkRepository.findByToken(token)).isPresent();
         assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isEqualTo(1);
@@ -199,7 +200,7 @@ class InviteControllerTest {
     }
 
     @Test
-    @DisplayName("이미 연결된 상태에서 같은 초대 링크를 다시 수락해도 성공한다")
+    @DisplayName("이미 연결된 상태에서 같은 초대 링크를 다시 열면 기존 연결로 응답한다")
     void acceptInviteLinkReturnsSuccessWhenAlreadyConnected() throws Exception {
         // given
         AuthSession inviter = loginAndGetSession("invite-owner-token");
@@ -222,7 +223,8 @@ class InviteControllerTest {
                         .header("Authorization", "Bearer " + accepter.accessToken()))
                 // then
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SUCCESS"));
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.newlyConnected").value(false));
 
         assertThat(followRepository.count()).isEqualTo(2);
         assertThat(followRepository.existsByUserIdAndFriendUserId(inviter.profileId(), accepter.profileId())).isTrue();
@@ -296,7 +298,8 @@ class InviteControllerTest {
                         .header("Authorization", "Bearer " + accepter.accessToken()))
                 // then
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SUCCESS"));
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.newlyConnected").value(false));
 
         assertThat(followRepository.count()).isEqualTo(2);
         assertThat(inviteLinkRepository.findByToken(token).orElseThrow().getUseCount()).isEqualTo(1);
@@ -480,7 +483,8 @@ class InviteControllerTest {
                         .header("Authorization", "Bearer " + inviter.accessToken()))
                 // then
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(GlobalErrorCode.BAD_REQUEST.getErrorCode()));
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.OWN_INVITE_LINK.getErrorCode()))
+                .andExpect(jsonPath("$.message").value(GlobalErrorCode.OWN_INVITE_LINK.getMessage()));
     }
 
     @Test

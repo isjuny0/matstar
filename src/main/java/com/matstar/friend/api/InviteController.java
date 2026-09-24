@@ -1,6 +1,7 @@
 package com.matstar.friend.api;
 
 import com.matstar.auth.profile.principal.ProfilePrincipal;
+import com.matstar.friend.api.dto.InviteAcceptanceResponse;
 import com.matstar.friend.api.dto.InviteLinkResponse;
 import com.matstar.friend.service.InviteLinkService;
 import com.matstar.global.dto.ResponseDto;
@@ -45,12 +46,12 @@ public class InviteController {
     }
 
     @PostMapping("/{token}/accept")
-    public ResponseDto<Void> acceptInviteLink(
+    public ResponseDto<InviteAcceptanceResponse> acceptInviteLink(
             @AuthenticationPrincipal ProfilePrincipal profilePrincipal,
             @NotBlank @PathVariable String token
     ) {
-        inviteLinkService.acceptInviteLink(profilePrincipal.profileId(), token);
-        return ResponseDto.ofSuccess(SuccessMessage.OPERATION_SUCCESS);
+        boolean newlyConnected = inviteLinkService.acceptInviteLink(profilePrincipal.profileId(), token);
+        return ResponseDto.ofSuccess(SuccessMessage.OPERATION_SUCCESS, new InviteAcceptanceResponse(newlyConnected));
     }
 
     @DeleteMapping("/{token}")
