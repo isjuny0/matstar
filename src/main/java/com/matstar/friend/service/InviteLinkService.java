@@ -61,7 +61,7 @@ public class InviteLinkService {
     }
 
     @Transactional
-    public void acceptInviteLink(Long accepterProfileId, String token) {
+    public boolean acceptInviteLink(Long accepterProfileId, String token) {
         ProfileEntity accepterProfile = loadProfile(accepterProfileId);
         InviteLinkEntity inviteLink = loadInviteLink(token);
         Long inviterProfileId = validateAcceptableInvitation(accepterProfile, inviteLink);
@@ -69,7 +69,7 @@ public class InviteLinkService {
         lockFriendPair(inviterProfileId, accepterProfile.getId());
         validateInvitationIsNotBlocked(inviterProfileId, accepterProfile.getId());
         if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
-            return;
+            return false;
         }
 
         validateInviteLinkStatus(inviteLink);
@@ -78,10 +78,11 @@ public class InviteLinkService {
             createBidirectionalFriendRelation(inviterProfileId, accepterProfileId, inviteLink);
         } catch (DataIntegrityViolationException ex) {
             if (isAlreadyConnected(inviterProfileId, accepterProfileId)) {
-                return;
+                return false;
             }
             throw new ApiException(GlobalErrorCode.CONFLICT);
         }
+        return true;
     }
 
     @Transactional
@@ -126,7 +127,7 @@ public class InviteLinkService {
     private Long validateAcceptableInvitation(ProfileEntity accepterProfile, InviteLinkEntity inviteLink) {
         Long inviterProfileId = inviteLink.getInviterId();
         if (inviterProfileId.equals(accepterProfile.getId())) {
-            throw new ApiException(GlobalErrorCode.BAD_REQUEST);
+            throw new ApiException(GlobalErrorCode.OWN_INVITE_LINK);
         }
         return inviterProfileId;
     }
