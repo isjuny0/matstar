@@ -17,7 +17,7 @@ public enum GlobalErrorCode implements ErrorCode {
     DUPLICATE_RATING(HttpStatus.CONFLICT, "DUPLICATE_RATING", "이미 해당 식당에 평점을 등록했습니다."),
     DUPLICATE_PROHIBITED_WORD(HttpStatus.CONFLICT, "DUPLICATE_PROHIBITED_WORD", "이미 등록된 금칙어입니다."),
     PROHIBITED_REVIEW(HttpStatus.BAD_REQUEST, "PROHIBITED_REVIEW", "리뷰에 사용할 수 없는 표현이 포함되어 있습니다."),
-    APPLE_DISPLAY_NAME_REQUIRED(HttpStatus.BAD_REQUEST, "APPLE_DISPLAY_NAME_REQUIRED", "Apple 로그인에 사용할 이름을 입력해주세요."),
+    APPLE_DISPLAY_NAME_REQUIRED(HttpStatus.BAD_REQUEST, "APPLE_DISPLAY_NAME_REQUIRED", "맛스타에서 사용할 닉네임을 입력해주세요."),
     APPLE_AUTHORIZATION_CODE_REQUIRED(HttpStatus.BAD_REQUEST, "APPLE_AUTHORIZATION_CODE_REQUIRED", "Apple 인증 코드를 전달해주세요."),
     CONFLICT(HttpStatus.CONFLICT, "CONFLICT", "충돌이 발생했습니다."),
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.");

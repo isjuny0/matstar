@@ -52,6 +52,9 @@ public class AuthService {
         SocialTokenVerifier verifier = resolveTokenVerifier(provider);
         SocialPrincipal principal = verifier.verify(externalToken);
         Optional<AuthIdentityEntity> existingIdentity = findExistingIdentity(provider, principal);
+        String newProfileNickname = existingIdentity.isEmpty()
+                ? resolveNickname(provider, principal, appleDisplayName)
+                : null;
         String pendingAppleRefreshToken = verifyAppleAuthorizationBeforeProfileCreation(
                 provider,
                 existingIdentity.map(identity -> identity.getProfile().getId()).orElse(null),
@@ -61,7 +64,7 @@ public class AuthService {
         );
         LoginIdentityResult loginIdentity = existingIdentity
                 .map(identity -> new LoginIdentityResult(identity, false))
-                .orElseGet(() -> createIdentity(provider, principal, appleDisplayName));
+                .orElseGet(() -> createIdentity(provider, principal, newProfileNickname));
         ProfileEntity profile = loginIdentity.identity().getProfile();
 
         validateActiveProfile(profile);
@@ -92,11 +95,10 @@ public class AuthService {
     private LoginIdentityResult createIdentity(
             AuthProvider provider,
             SocialPrincipal principal,
-            String appleDisplayName
+            String nickname
     ) {
-        String resolvedNickname = resolveNickname(provider, principal, appleDisplayName);
         ProfileEntity profile = new ProfileEntity(
-                resolvedNickname,
+                nickname,
                 principal.avatarUrl(),
                 ProfileStatus.ACTIVE
         );
@@ -118,16 +120,16 @@ public class AuthService {
     }
 
     private String resolveNickname(AuthProvider provider, SocialPrincipal principal, String appleDisplayName) {
-        String providerNickname = principal.nickname();
-        if (providerNickname != null && !providerNickname.isBlank()) {
-            return providerNickname.trim();
-        }
-
         if (provider == AuthProvider.APPLE) {
             if (appleDisplayName != null && !appleDisplayName.isBlank()) {
                 return appleDisplayName.trim();
             }
             throw new ApiException(GlobalErrorCode.APPLE_DISPLAY_NAME_REQUIRED);
+        }
+
+        String providerNickname = principal.nickname();
+        if (providerNickname != null && !providerNickname.isBlank()) {
+            return providerNickname.trim();
         }
 
         throw new ApiException(GlobalErrorCode.BAD_REQUEST);
