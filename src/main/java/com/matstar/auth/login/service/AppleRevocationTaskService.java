@@ -1,5 +1,7 @@
 package com.matstar.auth.login.service;
 
+import com.matstar.auth.account.domain.AppleConnectionStatus;
+import com.matstar.auth.login.domain.AppleRevocationException;
 import com.matstar.auth.login.service.AppleRevocationTaskStateService.ClaimedAppleRevocationTask;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,22 +17,17 @@ import java.util.List;
 public class AppleRevocationTaskService {
 
     private static final Duration PROCESSING_TIMEOUT = Duration.ofMinutes(5);
-    private static final int MAX_ATTEMPTS = 10;
+    private static final int MAX_ATTEMPTS = 3;
     private static final List<Duration> RETRY_DELAYS = List.of(
-            Duration.ofMinutes(1),
-            Duration.ofMinutes(2),
-            Duration.ofMinutes(4),
-            Duration.ofMinutes(8),
-            Duration.ofMinutes(16),
-            Duration.ofMinutes(32),
-            Duration.ofMinutes(60)
+            Duration.ofMinutes(5),
+            Duration.ofMinutes(30)
     );
 
     private final AppleRevocationTaskStateService appleRevocationTaskStateService;
     private final AppleAuthorizationService appleAuthorizationService;
     private final AppleRefreshTokenCipher appleRefreshTokenCipher;
 
-    public void processReadyTask(Long taskId) {
+    public AppleConnectionStatus processReadyTask(Long taskId) {
         Instant now = Instant.now();
         ClaimedAppleRevocationTask task = appleRevocationTaskStateService.claim(
                         taskId,
@@ -39,23 +36,24 @@ public class AppleRevocationTaskService {
                 )
                 .orElse(null);
         if (task == null) {
-            return;
+            return AppleConnectionStatus.RETRYING;
         }
 
         String refreshToken;
         try {
             refreshToken = appleRefreshTokenCipher.decrypt(task.encryptedRefreshToken());
         } catch (RuntimeException ex) {
-            appleRevocationTaskStateService.markFailed(task.taskId(), failureType(ex));
-            log.error("Apple authorization revocation task cannot decrypt its refresh token: taskId={}", task.taskId(), ex);
-            return;
+            appleRevocationTaskStateService.discard(task.taskId());
+            log.error("Apple authorization revocation abandoned: taskId={}, reason={}", task.taskId(), failureType(ex));
+            return AppleConnectionStatus.MANUAL_REQUIRED;
         }
 
         try {
             appleAuthorizationService.revokeRefreshToken(refreshToken);
             appleRevocationTaskStateService.complete(task.taskId());
+            return AppleConnectionStatus.REVOKED;
         } catch (RuntimeException ex) {
-            handleRevocationFailure(task, now, ex);
+            return handleRevocationFailure(task, now, ex);
         }
     }
 
@@ -65,12 +63,13 @@ public class AppleRevocationTaskService {
         appleRevocationTaskStateService.findReadyTaskIds(now).forEach(this::processReadyTask);
     }
 
-    private void handleRevocationFailure(ClaimedAppleRevocationTask task, Instant now, RuntimeException ex) {
-        if (task.attemptCount() >= MAX_ATTEMPTS) {
-            appleRevocationTaskStateService.markFailed(task.taskId(), failureType(ex));
-            log.error("Apple authorization revocation task failed permanently: taskId={}, attempts={}",
-                    task.taskId(), task.attemptCount(), ex);
-            return;
+    private AppleConnectionStatus handleRevocationFailure(ClaimedAppleRevocationTask task, Instant now, RuntimeException ex) {
+        boolean retryable = ex instanceof AppleRevocationException failure && failure.retryable();
+        if (!retryable || task.attemptCount() >= MAX_ATTEMPTS) {
+            appleRevocationTaskStateService.discard(task.taskId());
+            log.error("Apple authorization revocation abandoned: taskId={}, attempts={}, reason={}",
+                    task.taskId(), task.attemptCount(), failureType(ex));
+            return AppleConnectionStatus.MANUAL_REQUIRED;
         }
 
         appleRevocationTaskStateService.scheduleRetry(
@@ -78,8 +77,9 @@ public class AppleRevocationTaskService {
                 now.plus(retryDelay(task.attemptCount())),
                 failureType(ex)
         );
-        log.warn("Apple authorization revocation task will be retried: taskId={}, attempts={}",
-                task.taskId(), task.attemptCount(), ex);
+        log.warn("Apple authorization revocation scheduled for retry: taskId={}, attempts={}, reason={}",
+                task.taskId(), task.attemptCount(), failureType(ex));
+        return AppleConnectionStatus.RETRYING;
     }
 
     private Duration retryDelay(int attemptCount) {
@@ -87,6 +87,9 @@ public class AppleRevocationTaskService {
     }
 
     private String failureType(RuntimeException ex) {
+        if (ex instanceof AppleRevocationException failure) {
+            return failure.reason();
+        }
         return ex.getClass().getSimpleName();
     }
 }

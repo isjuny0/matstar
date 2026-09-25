@@ -212,6 +212,26 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("Apple 응답에 refresh token이 없으면 계정을 만들지 않는다")
+    void appleLoginRejectsMissingRefreshToken() throws Exception {
+        SocialLoginRequest request = new SocialLoginRequest(
+                AuthProvider.APPLE,
+                "apple-token-no-refresh",
+                "Apple 사용자",
+                "apple-code-no-refresh#missing-refresh"
+        );
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("APPLE_REFRESH_TOKEN_REQUIRED"));
+
+        assertThat(profileRepository.count()).isZero();
+        assertThat(appleRefreshTokenRepository.count()).isZero();
+    }
+
+    @Test
     @DisplayName("Apple identity token과 authorization code의 사용자가 다르면 로그인을 거부한다")
     void appleLoginRejectsMismatchedAuthorizationCodeIdentity() throws Exception {
         // given

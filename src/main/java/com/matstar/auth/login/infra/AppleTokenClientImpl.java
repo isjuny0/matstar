@@ -2,6 +2,7 @@ package com.matstar.auth.login.infra;
 
 import com.matstar.auth.login.domain.AppleTokenClient;
 import com.matstar.auth.login.domain.AppleTokenExchangeResult;
+import com.matstar.auth.login.domain.AppleRevocationException;
 import com.matstar.auth.token.config.AuthProperties;
 import com.matstar.global.exception.ApiException;
 import com.matstar.global.exception.GlobalErrorCode;
@@ -16,12 +17,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.ResourceAccessException;
 
 import java.security.KeyFactory;
 import java.security.PrivateKey;
@@ -47,7 +50,10 @@ public class AppleTokenClientImpl implements AppleTokenClient {
 
     @Autowired
     public AppleTokenClientImpl(AuthProperties authProperties) {
-        this(authProperties, RestClient.builder().baseUrl(APPLE_BASE_URL).build());
+        this(authProperties, RestClient.builder()
+                .baseUrl(APPLE_BASE_URL)
+                .requestFactory(requestFactory())
+                .build());
     }
 
     AppleTokenClientImpl(AuthProperties authProperties, RestClient restClient) {
@@ -103,9 +109,22 @@ public class AppleTokenClientImpl implements AppleTokenClient {
                     .body(tokenRequest(refreshToken, "refresh_token"))
                     .retrieve()
                     .toBodilessEntity();
+        } catch (RestClientResponseException ex) {
+            int status = ex.getStatusCode().value();
+            throw new AppleRevocationException(status == 429 || ex.getStatusCode().is5xxServerError(),
+                    "HTTP_" + status);
+        } catch (ResourceAccessException ex) {
+            throw new AppleRevocationException(true, "NETWORK_ERROR");
         } catch (RestClientException ex) {
-            throw new IllegalStateException("Apple token revocation request failed", ex);
+            throw new AppleRevocationException(false, "REQUEST_ERROR");
         }
+    }
+
+    private static SimpleClientHttpRequestFactory requestFactory() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(3000);
+        factory.setReadTimeout(5000);
+        return factory;
     }
 
     private MultiValueMap<String, String> tokenRequest(String value, String valueType) {

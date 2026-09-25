@@ -1,7 +1,6 @@
 package com.matstar.auth.account.service;
 
 import com.matstar.auth.token.service.RefreshTokenService;
-import com.matstar.auth.login.domain.AppleRevocationTaskCreatedEvent;
 import com.matstar.auth.login.service.AppleAuthorizationService;
 import com.matstar.auth.login.service.AppleRevocationTaskStateService;
 import com.matstar.auth.profile.entity.ProfileEntity;
@@ -19,7 +18,6 @@ import com.matstar.report.repository.ReportRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
 import java.util.Optional;
@@ -39,10 +37,9 @@ public class AccountDeletionService {
     private final BlockRepository blockRepository;
     private final AppleAuthorizationService appleAuthorizationService;
     private final AppleRevocationTaskStateService appleRevocationTaskStateService;
-    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Transactional
-    public void deleteAccount(Long profileId) {
+    public DeletionWork deleteAccount(Long profileId) {
         if (profileId == null) {
             throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
         }
@@ -50,6 +47,7 @@ public class AccountDeletionService {
         ProfileEntity profile = profileRepository.findByIdForUpdate(profileId)
                 .orElseThrow(() -> new ApiException(GlobalErrorCode.UNAUTHORIZED));
 
+        boolean appleAccount = authIdentityRepository.existsByProfileIdAndProvider(profileId, "APPLE");
         List<Long> ratingIds = ratingRepository.findIdsByProfileId(profileId);
         Optional<Long> appleRevocationTaskId = appleAuthorizationService.loadEncryptedRefreshToken(profileId)
                 .map(appleRevocationTaskStateService::enqueue);
@@ -63,8 +61,7 @@ public class AccountDeletionService {
         authIdentityRepository.deleteByProfileId(profileId);
         appleAuthorizationService.deleteRefreshToken(profileId);
         profileRepository.delete(profile);
-        appleRevocationTaskId.ifPresent(taskId ->
-                applicationEventPublisher.publishEvent(new AppleRevocationTaskCreatedEvent(taskId)));
+        return new DeletionWork(appleAccount, appleRevocationTaskId.orElse(null));
     }
 
     private void deleteRelatedReports(Long profileId, List<Long> ratingIds) {
@@ -73,5 +70,8 @@ public class AccountDeletionService {
         if (!ratingIds.isEmpty()) {
             reportRepository.deleteByTargetTypeAndTargetIdIn(ReportTargetType.RATING, ratingIds);
         }
+    }
+
+    public record DeletionWork(boolean appleAccount, Long revocationTaskId) {
     }
 }

@@ -70,12 +70,6 @@ public class AppleRevocationTaskEntity {
         this.lastError = lastError;
     }
 
-    public void markFailed(String lastError) {
-        status = AppleRevocationTaskStatus.FAILED;
-        processingUntil = null;
-        this.lastError = lastError;
-    }
-
     @PrePersist
     void prePersist() {
         Instant now = Instant.now();

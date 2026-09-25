@@ -20,6 +20,7 @@ public enum GlobalErrorCode implements ErrorCode {
     PROHIBITED_REVIEW(HttpStatus.BAD_REQUEST, "PROHIBITED_REVIEW", "리뷰에 사용할 수 없는 표현이 포함되어 있습니다."),
     APPLE_DISPLAY_NAME_REQUIRED(HttpStatus.BAD_REQUEST, "APPLE_DISPLAY_NAME_REQUIRED", "맛스타에서 사용할 닉네임을 입력해주세요."),
     APPLE_AUTHORIZATION_CODE_REQUIRED(HttpStatus.BAD_REQUEST, "APPLE_AUTHORIZATION_CODE_REQUIRED", "Apple 인증 코드를 전달해주세요."),
+    APPLE_REFRESH_TOKEN_REQUIRED(HttpStatus.BAD_GATEWAY, "APPLE_REFRESH_TOKEN_REQUIRED", "Apple 연결 정보를 받지 못했습니다. iPhone 설정에서 맛스타의 'Apple로 로그인' 사용을 중단한 뒤 다시 시도해 주세요."),
     CONFLICT(HttpStatus.CONFLICT, "CONFLICT", "충돌이 발생했습니다."),
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.");
 
