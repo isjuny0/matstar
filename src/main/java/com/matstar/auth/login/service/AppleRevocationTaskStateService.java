@@ -59,10 +59,10 @@ public class AppleRevocationTaskStateService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markFailed(Long taskId, String lastError) {
+    public void discard(Long taskId) {
         appleRevocationTaskRepository.findByIdForUpdate(taskId)
                 .filter(task -> task.getStatus() == AppleRevocationTaskStatus.PROCESSING)
-                .ifPresent(task -> task.markFailed(lastError));
+                .ifPresent(appleRevocationTaskRepository::delete);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

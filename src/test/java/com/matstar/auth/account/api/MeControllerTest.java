@@ -137,7 +137,8 @@ class MeControllerTest {
                         .header("Authorization", "Bearer " + owner.accessToken()))
                 // then
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SUCCESS"));
+                .andExpect(jsonPath("$.code").value("SUCCESS"))
+                .andExpect(jsonPath("$.content.appleConnectionStatus").value("NOT_APPLICABLE"));
 
         assertThat(profileRepository.count()).isEqualTo(1);
         assertThat(authIdentityRepository.count()).isEqualTo(1);
@@ -168,7 +169,8 @@ class MeControllerTest {
 
         mockMvc.perform(delete("/api/me")
                         .header("Authorization", "Bearer " + deletedAccount.accessToken()))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.appleConnectionStatus").value("NOT_APPLICABLE"));
 
         // when
         String responseBody = mockMvc.perform(post("/api/auth/login")
@@ -200,7 +202,8 @@ class MeControllerTest {
 
         mockMvc.perform(delete("/api/me")
                         .header("Authorization", "Bearer " + deletedAccount.accessToken()))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.appleConnectionStatus").value("REVOKED"));
 
         assertThat(appleRefreshTokenRepository.count()).isZero();
         assertThat(appleRevocationTaskRepository.count()).isZero();
@@ -247,14 +250,27 @@ class MeControllerTest {
                         .header("Authorization", "Bearer " + owner.accessToken()))
                 // then
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SUCCESS"));
+                .andExpect(jsonPath("$.content.appleConnectionStatus").value("MANUAL_REQUIRED"));
 
         assertThat(profileRepository.findById(owner.profileId())).isEmpty();
         assertThat(appleRefreshTokenRepository.count()).isZero();
-        assertThat(appleRevocationTaskRepository.findAll())
-                .singleElement()
-                .extracting(task -> task.getStatus())
-                .isEqualTo(AppleRevocationTaskStatus.FAILED);
+        assertThat(appleRevocationTaskRepository.count()).isZero();
+        assertThat(localAppleTokenClient.revokedRefreshTokens()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Apple refresh token이 없는 기존 계정은 탈퇴 후 직접 해제를 안내한다")
+    void deleteAppleAccountWithoutStoredTokenRequiresManualRevocation() throws Exception {
+        AuthSession owner = loginAppleAndGetSession("apple-token-legacy", "apple-code-legacy", "Apple 사용자");
+        appleRefreshTokenRepository.deleteById(owner.profileId());
+
+        mockMvc.perform(delete("/api/me")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.appleConnectionStatus").value("MANUAL_REQUIRED"));
+
+        assertThat(profileRepository.findById(owner.profileId())).isEmpty();
+        assertThat(appleRevocationTaskRepository.count()).isZero();
         assertThat(localAppleTokenClient.revokedRefreshTokens()).isEmpty();
     }
 
@@ -274,7 +290,7 @@ class MeControllerTest {
                         .header("Authorization", "Bearer " + owner.accessToken()))
                 // then
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SUCCESS"));
+                .andExpect(jsonPath("$.content.appleConnectionStatus").value("RETRYING"));
 
         assertThat(profileRepository.findById(owner.profileId())).isEmpty();
         assertThat(appleRevocationTaskRepository.findAll())
@@ -293,6 +309,43 @@ class MeControllerTest {
 
         assertThat(appleRevocationTaskRepository.count()).isZero();
         assertThat(localAppleTokenClient.revokedRefreshTokens()).containsExactly("apple-refresh-retry");
+    }
+
+    @Test
+    @DisplayName("Apple 연결 해제가 영구 거절되면 탈퇴는 완료하고 보관 토큰을 즉시 삭제한다")
+    void deleteAppleAccountDiscardsTokenAfterPermanentFailure() throws Exception {
+        AuthSession owner = loginAppleAndGetSession("apple-token-rejected", "apple-code-rejected", "Apple 사용자");
+        localAppleTokenClient.rejectRevocations();
+
+        mockMvc.perform(delete("/api/me")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.appleConnectionStatus").value("MANUAL_REQUIRED"));
+
+        assertThat(profileRepository.findById(owner.profileId())).isEmpty();
+        assertThat(appleRefreshTokenRepository.count()).isZero();
+        assertThat(appleRevocationTaskRepository.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("Apple 연결 해제의 일시적 실패가 세 번 반복되면 보관 토큰을 삭제한다")
+    void deleteAppleAccountDiscardsTokenAfterRetryLimit() throws Exception {
+        AuthSession owner = loginAppleAndGetSession("apple-token-exhausted", "apple-code-exhausted", "Apple 사용자");
+        localAppleTokenClient.failRevocations();
+
+        mockMvc.perform(delete("/api/me")
+                        .header("Authorization", "Bearer " + owner.accessToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.appleConnectionStatus").value("RETRYING"));
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            jdbcTemplate.update("update apple_revocation_tasks set next_attempt_at = current_timestamp where status = 'PENDING'");
+            appleRevocationTaskService.retryDueTasks();
+        }
+
+        assertThat(appleRefreshTokenRepository.count()).isZero();
+        assertThat(appleRevocationTaskRepository.count()).isZero();
+        assertThat(localAppleTokenClient.revokedRefreshTokens()).isEmpty();
     }
 
     private Long postRating(String accessToken, Long restaurantId, String idempotencyKey) throws Exception {

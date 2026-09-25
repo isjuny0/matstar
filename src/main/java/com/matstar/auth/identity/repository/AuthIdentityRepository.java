@@ -11,5 +11,7 @@ public interface AuthIdentityRepository extends JpaRepository<AuthIdentityEntity
     @EntityGraph(attributePaths = "profile")
     Optional<AuthIdentityEntity> findByProviderAndProviderSubject(String provider, String providerSubject);
 
+    boolean existsByProfileIdAndProvider(Long profileId, String provider);
+
     void deleteByProfileId(Long profileId);
 }

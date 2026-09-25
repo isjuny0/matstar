@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Optional;
 
@@ -64,9 +63,6 @@ class AccountDeletionServiceTest {
     @Mock
     private AppleRevocationTaskStateService appleRevocationTaskStateService;
 
-    @Mock
-    private ApplicationEventPublisher applicationEventPublisher;
-
     private AccountDeletionService accountDeletionService;
 
     @BeforeEach
@@ -82,8 +78,7 @@ class AccountDeletionServiceTest {
                 idempotencyRecordRepository,
                 blockRepository,
                 appleAuthorizationService,
-                appleRevocationTaskStateService,
-                applicationEventPublisher
+                appleRevocationTaskStateService
         );
     }
 

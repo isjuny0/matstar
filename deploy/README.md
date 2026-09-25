@@ -36,7 +36,10 @@ sudo systemctl reload nginx
 ```bash
 curl -i https://matstar.kr/.well-known/apple-app-site-association
 curl -I https://matstar.kr/invite/test-token
+curl -I https://matstar.kr/privacy/
+curl -I https://matstar.kr/terms/
 ```
 
 - AASA 요청은 `200 OK`, `Content-Type: application/json`이어야 한다.
 - 초대 링크 요청은 `200 OK`와 랜딩 페이지를 반환해야 한다.
+- 개인정보 처리방침과 이용약관의 시행일 및 Apple 로그인 문구가 새 페이지와 일치해야 한다.

@@ -52,6 +52,9 @@ public class AppleAuthorizationService {
         if (!expectedSubject.equals(exchangedPrincipal.subject())) {
             throw new ApiException(GlobalErrorCode.UNAUTHORIZED);
         }
+        if (exchangeResult.refreshToken() == null || exchangeResult.refreshToken().isBlank()) {
+            throw new ApiException(GlobalErrorCode.APPLE_REFRESH_TOKEN_REQUIRED);
+        }
         return exchangeResult.refreshToken();
     }
 
