@@ -23,13 +23,9 @@ sudo systemctl reload nginx
 
 기존 `matstar-web` Nginx 사이트 설정을 이 저장소 파일로 관리한다. 인증서 갱신은 Certbot이 기존 인증서 경로를 그대로 사용한다.
 
-## App Store 출시 후
+## App Store 설치 링크
 
-`deploy/web/invite/index.html`의 `data-app-store-url`에 실제 App Store URL을 넣는다.
-
-```html
-<a class="store-link" data-app-store-url="https://apps.apple.com/app/id앱ID">
-```
+초대 페이지의 설치 버튼은 [출시된 맛스타 앱](https://apps.apple.com/kr/app/id6806600012)으로 연결된다. 설치 후 원래 초대 링크를 다시 열어 초대를 수락한다.
 
 ## 확인
 
